@@ -4,6 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.ecs;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,13 +69,17 @@ class LambdaEventFunctionCellLauncherTest {
         when(s3.getObjectAsBytes(any(java.util.function.Consumer.class))).thenReturn(
                 ResponseBytes.fromByteArray(GetObjectResponse.builder().build(), ("""
                 {"buildId":"example","cell":"NATIVE/ARM64","state":"SUCCEEDED","exitCode":0,
-                 "artifacts":[],"completedAt":"2026-11-21T00:00:00Z"}
+                 "artifacts":[{"path":"app","key":"builds/example/attempts/a1/output/app",
+                 "sha256":"abc","sizeBytes":123}],"completedAt":"2026-11-21T00:00:00Z",
+                 "attemptId":"a1"}
                 """).getBytes(StandardCharsets.UTF_8)));
 
         CellPollResult result = launcher.poll(new CellHandle.LambdaEventFunctionHandle(ARM_FUNCTION, null,
                 STAGING_PATH));
 
         assertThat(result.state()).isEqualTo(CellLaunchState.SUCCEEDED);
+        assertThat(result.attemptId()).isEqualTo("a1");
+        assertThat(result.artifactKeys()).containsExactly("builds/example/attempts/a1/output/app");
         verify(lambda, never()).invoke(any(InvokeRequest.class));
     }
 
@@ -95,6 +100,18 @@ class LambdaEventFunctionCellLauncherTest {
                 ArgumentCaptor.forClass(software.amazon.awssdk.services.s3.model.PutObjectRequest.class);
         verify(s3).putObject(request.capture(), any(software.amazon.awssdk.core.sync.RequestBody.class));
         assertThat(request.getValue().key()).isEqualTo(STAGING_PATH + "/cancelled");
+    }
+
+    @Test
+    void stop_failsWhenCancellationMarkerCannotBePersisted() {
+        when(s3.putObject(any(software.amazon.awssdk.services.s3.model.PutObjectRequest.class),
+                any(software.amazon.awssdk.core.sync.RequestBody.class)))
+                .thenThrow(software.amazon.awssdk.services.s3.model.S3Exception.builder()
+                        .statusCode(503).message("unavailable").build());
+
+        assertThatThrownBy(() -> launcher.stop(
+                new CellHandle.LambdaEventFunctionHandle(ARM_FUNCTION, null, STAGING_PATH), "cancelled"))
+                .isInstanceOf(software.amazon.awssdk.services.s3.model.S3Exception.class);
     }
 
     private static CellLaunchRequest request(Architecture architecture) {

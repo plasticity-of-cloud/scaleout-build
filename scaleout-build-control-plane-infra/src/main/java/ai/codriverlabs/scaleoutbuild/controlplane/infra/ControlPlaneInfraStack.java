@@ -305,17 +305,17 @@ public class ControlPlaneInfraStack extends Stack {
                     .timeout(1800)
                     .ephemeralStorage(CfnFunction.EphemeralStorageProperty.builder().size(10240).build())
                     .build();
-            // A Lambda service retry can start a duplicate native-image compile against the same
-            // canonical S3 output prefix. The worker also takes a conditional S3 claim, and the
-            // event policy prevents ordinary failure retries while bounding queue delay to 60s.
+            // One bounded retry permits a fresh attempt to take over after a hard timeout. The
+            // 5,400-second total event age reserves up to 30 minutes of initial queue time plus
+            // two 30-minute invocations; the control plane permits the final invocation to finish.
             for (CfnFunction worker : List.of(lambdaEventFunctionX86Worker, lambdaEventFunctionArmWorker)) {
                 CfnEventInvokeConfig.Builder.create(this,
                                 worker == lambdaEventFunctionX86Worker ? "ClassicLambdaX86AsyncConfig"
                                         : "ClassicLambdaArmAsyncConfig")
                         .functionName(worker.getRef())
                         .qualifier("$LATEST")
-                        .maximumEventAgeInSeconds(60)
-                        .maximumRetryAttempts(0)
+                        .maximumEventAgeInSeconds(5400)
+                        .maximumRetryAttempts(1)
                         .build();
             }
             agentRepository.grantPull(new ServicePrincipal("lambda.amazonaws.com"));

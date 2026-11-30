@@ -306,15 +306,15 @@ public class ControlPlaneInfraStack extends Stack {
                     .ephemeralStorage(CfnFunction.EphemeralStorageProperty.builder().size(10240).build())
                     .build();
             // One bounded retry permits a fresh attempt to take over after a hard timeout. The
-            // renewable S3 lease fences duplicates while an attempt is live, and 3,900 seconds
-            // leaves enough event age for a second 30-minute invocation plus queue margin.
+            // 5,400-second total event age reserves up to 30 minutes of initial queue time plus
+            // two 30-minute invocations; the control plane permits the final invocation to finish.
             for (CfnFunction worker : List.of(lambdaEventFunctionX86Worker, lambdaEventFunctionArmWorker)) {
                 CfnEventInvokeConfig.Builder.create(this,
                                 worker == lambdaEventFunctionX86Worker ? "ClassicLambdaX86AsyncConfig"
                                         : "ClassicLambdaArmAsyncConfig")
                         .functionName(worker.getRef())
                         .qualifier("$LATEST")
-                        .maximumEventAgeInSeconds(3900)
+                        .maximumEventAgeInSeconds(5400)
                         .maximumRetryAttempts(1)
                         .build();
             }

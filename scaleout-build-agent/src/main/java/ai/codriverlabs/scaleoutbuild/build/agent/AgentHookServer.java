@@ -305,14 +305,22 @@ public final class AgentHookServer {
      */
     private List<ArtifactEntry> describeArtifacts(AgentConfig config, String outputKeyPrefix) {
         String normalizedPrefix = outputKeyPrefix.endsWith("/") ? outputKeyPrefix : outputKeyPrefix + "/";
-        var response = s3Client.listObjectsV2(
-                software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
-                        .bucket(config.s3Bucket())
-                        .prefix(normalizedPrefix)
-                        .build());
-        return response.contents().stream()
-                .map(object -> describeOne(config.s3Bucket(), object))
-                .toList();
+        List<ArtifactEntry> artifacts = new java.util.ArrayList<>();
+        String continuationToken = null;
+        do {
+            var request = software.amazon.awssdk.services.s3.model.ListObjectsV2Request.builder()
+                    .bucket(config.s3Bucket())
+                    .prefix(normalizedPrefix);
+            if (continuationToken != null) {
+                request.continuationToken(continuationToken);
+            }
+            var response = s3Client.listObjectsV2(request.build());
+            response.contents().stream()
+                    .map(object -> describeOne(config.s3Bucket(), object))
+                    .forEach(artifacts::add);
+            continuationToken = response.isTruncated() ? response.nextContinuationToken() : null;
+        } while (continuationToken != null);
+        return List.copyOf(artifacts);
     }
 
     private ArtifactEntry describeOne(String bucket, software.amazon.awssdk.services.s3.model.S3Object object) {

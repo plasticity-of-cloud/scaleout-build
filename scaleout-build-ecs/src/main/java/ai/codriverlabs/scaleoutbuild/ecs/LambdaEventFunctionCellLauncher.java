@@ -103,8 +103,9 @@ public final class LambdaEventFunctionCellLauncher implements CellLauncher {
     public void stop(CellHandle handle, String reason) {
         CellHandle.LambdaEventFunctionHandle h = (CellHandle.LambdaEventFunctionHandle) handle;
         if (h.stagingRelativePath() == null) {
-            LOG.warn("Cannot write cancellation marker for Lambda {} without its staging path", h.functionArn());
-            return;
+            throw new IllegalStateException(
+                    "Cannot write cancellation marker for Lambda Event Function " + h.functionArn()
+                            + " without its staging path");
         }
         try {
             s3Client.putObject(software.amazon.awssdk.services.s3.model.PutObjectRequest.builder()
@@ -119,6 +120,7 @@ public final class LambdaEventFunctionCellLauncher implements CellLauncher {
         } catch (SdkException e) {
             LOG.warn("Failed to write cancellation marker for Lambda {}: {}", h.functionArn(),
                     e.getMessage());
+            throw e;
         }
     }
 

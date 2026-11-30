@@ -62,8 +62,8 @@ public class BuildService {
      * entrypoint wrapper. {@code AgentMain} never exits with it, so it is unambiguous.
      */
     private static final int CONTAINER_TIMEOUT_EXIT_CODE = 124;
-    /** Event age (65m) plus the final 30m invocation and a five-minute control-plane margin. */
-    private static final Duration LAMBDA_EVENT_FUNCTION_STATUS_DEADLINE = Duration.ofMinutes(100);
+    /** 90m event age plus the final 30m invocation and a five-minute control-plane margin. */
+    private static final Duration LAMBDA_EVENT_FUNCTION_STATUS_DEADLINE = Duration.ofMinutes(125);
 
     private static final Logger LOG = Logger.getLogger(BuildService.class);
 
@@ -461,9 +461,12 @@ public class BuildService {
             try {
                 launcher.stop(handle, reason);
             } catch (RuntimeException e) {
-                // Already stopped, or transient. Recording the intent matters more than the call.
                 LOG.warnf("Stop failed for %s (%s): %s", cell.getCell(), handle.describe(),
                         e.getMessage());
+                if (handle instanceof CellHandle.LambdaEventFunctionHandle) {
+                    throw new IllegalStateException("Cancellation marker was not persisted for "
+                            + cell.getCell() + "; retry cancellation before marking the build terminal", e);
+                }
             }
             cell.setState(CellState.CANCELLED);
         }

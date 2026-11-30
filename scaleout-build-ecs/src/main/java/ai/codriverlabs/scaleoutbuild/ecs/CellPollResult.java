@@ -30,6 +30,11 @@ package ai.codriverlabs.scaleoutbuild.ecs;
 public record CellPollResult(CellLaunchState state, Integer exitCode, String failureReason,
                              String attemptId, java.util.List<String> artifactKeys) {
 
+    /** Retains the former public constructor for source and binary consumers. */
+    public CellPollResult(CellLaunchState state, Integer exitCode, String failureReason) {
+        this(state, exitCode, failureReason, null, java.util.List.of());
+    }
+
     public CellPollResult {
         artifactKeys = artifactKeys == null ? java.util.List.of() : java.util.List.copyOf(artifactKeys);
     }

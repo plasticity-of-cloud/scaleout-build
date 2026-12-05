@@ -74,6 +74,42 @@ java -cp scaleout-build-codebuild-runner.jar \
 The worker resolves secrets inside the execution boundary, writes status to
 `<prefix>/<runId>/status/<jobId>.json`, and uploads artifacts/reports beneath the same run prefix.
 
+## Local-proxy Docker sessions
+
+The runner stack also supports remote Docker builds without running a public Docker endpoint. A
+local proxy (in the standalone `scaleout` CLI and in the Maven plugin) connects directly to a
+dedicated MicroVM's HTTPS ingress:
+
+```
+Docker CLI → loopback proxy → MicroVM HTTPS endpoint → dockerd
+```
+
+For non-Maven users:
+
+```bash
+scaleout docker run \
+  --function-arn "$DOCKER_SESSION_FUNCTION_ARN" \
+  -- docker build -t registry.example.com/app:1.0 .
+
+# A shell keeps one session for build + push:
+scaleout docker run \
+  --function-arn "$DOCKER_SESSION_FUNCTION_ARN" \
+  -- sh -c 'docker build -t app:1.0 . && docker push app:1.0'
+```
+
+For Maven users, the plugin offers a direct `docker-build` goal and a `docker-proxy` /
+`docker-proxy-stop` pair for existing Docker Maven plugins. The proxy exposes
+`${scaleout.docker.host}` for a `<dockerHost>` configuration.
+
+The session Lambda is control-plane only: it starts the MicroVM, mints port-scoped ingress tokens,
+and closes the session. Docker build bytes and BuildKit `/grpc` / `/session` streams never pass
+through Lambda. There is no ECS gateway, NLB, ACM certificate, deployment token, or client-IP
+session binding in this design.
+
+`DockerSessionFunctionArn` is emitted by the stack when `microvmImageArn` and
+`microvmImageVersion` are configured. Callers need only `lambda:InvokeFunction` on that function;
+see `docs/iam/kiro-docker-build-test.md`.
+
 ## Container images
 
 - `docker/worker/Dockerfile` — Fargate worker. No Docker daemon; ordinary jobs only.

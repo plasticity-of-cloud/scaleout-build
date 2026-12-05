@@ -20,7 +20,9 @@ job gets its own MicroVM, as required by `docs/design/codebuild-compatible-runne
   defaults to ARM64; set `MICROVM_CPU_ARCHITECTURE=X86_64` with a base image version that supports
   x86-64 (version 3 or later) to build an x86-64 image.
 - `microvm-entrypoint.sh` — starts `dockerd`, waits for it, then execs the runner's
-  `hook-server` on port 9000 (`/ready`, `/validate`, `/run`).
+  `hook-server` on port 9000 (`/ready`, `/validate`, `/run`). `dockerd` listens on both the local
+  Unix socket and TCP 8080. The TCP listener is reachable only through the MicroVM's authenticated
+  HTTP ingress; the local Scaleout proxy uses a port-scoped token for 8080 and never exposes 9000.
 - `create-microvm-image.sh` — packages the Dockerfile, entrypoint and runner jar as a code-artifact
   ZIP, uploads it, and calls `CreateMicrovmImage` with
   `additionalOsCapabilities: ["ALL"]`.

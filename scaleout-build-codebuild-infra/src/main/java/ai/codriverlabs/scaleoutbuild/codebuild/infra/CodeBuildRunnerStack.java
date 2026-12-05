@@ -423,6 +423,103 @@ public class CodeBuildRunnerStack extends Stack {
                     .actions(List.of("lambda:PassNetworkConnector"))
                     .resources(connectors)
                     .build());
+
+            // --- Local-proxy Docker sessions --------------------------------------------------
+            //
+            // No public Docker endpoint and no ECS gateway. A local proxy (CLI or Maven plugin)
+            // invokes this function with its IAM credentials, receives a MicroVM endpoint and a
+            // port-scoped token, then connects directly to that MicroVM's HTTPS ingress. Docker
+            // build bytes never pass through Lambda.
+            Table dockerSessions = Table.Builder.create(this, "DockerSessions")
+                    .tableName("scaleout-codebuild-docker-sessions")
+                    .partitionKey(Attribute.builder()
+                            .name("sessionId").type(AttributeType.STRING).build())
+                    .billingMode(BillingMode.PAY_PER_REQUEST)
+                    .timeToLiveAttribute("ttl")
+                    .pointInTimeRecoverySpecification(PointInTimeRecoverySpecification.builder()
+                            .pointInTimeRecoveryEnabled(true).build())
+                    .removalPolicy(RemovalPolicy.DESTROY)
+                    .build();
+
+            Role dockerSessionExecutionRole = Role.Builder.create(this, "DockerSessionExecutionRole")
+                    .assumedBy(new ServicePrincipal("lambda.amazonaws.com"))
+                    .description("Minimal execution role for local-proxy Docker MicroVMs")
+                    .build();
+            dockerSessionExecutionRole.getAssumeRolePolicy().addStatements(
+                    PolicyStatement.Builder.create()
+                            .effect(Effect.ALLOW)
+                            .principals(List.of(new ServicePrincipal("lambda.amazonaws.com")))
+                            .actions(List.of("sts:TagSession"))
+                            .build());
+            runnerLogGroup.grant(dockerSessionExecutionRole,
+                    "logs:CreateLogStream", "logs:PutLogEvents");
+
+            Role dockerSessionRole = Role.Builder.create(this, "DockerSessionRole")
+                    .assumedBy(new ServicePrincipal("lambda.amazonaws.com"))
+                    .description("Creates and closes local-proxy Docker MicroVM sessions")
+                    .build();
+            dockerSessions.grantReadWriteData(dockerSessionRole);
+            runnerLogGroup.grant(dockerSessionRole,
+                    "logs:CreateLogStream", "logs:PutLogEvents");
+            dockerSessionRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("lambda:RunMicrovm"))
+                    .resources(List.of(microvmImageArn))
+                    .build());
+            dockerSessionRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of(
+                            "lambda:GetMicrovm",
+                            "lambda:TerminateMicrovm",
+                            "lambda:CreateMicrovmAuthToken"))
+                    .resources(List.of("*"))
+                    .build());
+            dockerSessionRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("iam:PassRole"))
+                    .resources(List.of(dockerSessionExecutionRole.getRoleArn()))
+                    .conditions(Map.of("StringEquals",
+                            Map.of("iam:PassedToService", "lambda.amazonaws.com")))
+                    .build());
+            dockerSessionRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("lambda:PassNetworkConnector"))
+                    .resources(connectors)
+                    .build());
+
+            Map<String, String> dockerSessionEnvironment = new HashMap<>();
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_SESSION_TABLE",
+                    dockerSessions.getTableName());
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_IMAGE_ARN", microvmImageArn);
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_IMAGE_VERSION",
+                    microvmImageVersion);
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_EXECUTION_ROLE_ARN",
+                    dockerSessionExecutionRole.getRoleArn());
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_HTTP_INGRESS_ARN",
+                    String.format("arn:aws:lambda:%s:aws:network-connector:aws-network-connector:HTTP_INGRESS",
+                            this.getRegion()));
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_VPC_EGRESS_CONNECTOR_ARN",
+                    microvmVpcEgressConnectorArn);
+            dockerSessionEnvironment.put("SCALEOUT_DOCKER_MICROVM_LOG_GROUP",
+                    runnerLogGroup.getLogGroupName());
+
+            Function dockerSessionFunction = Function.Builder.create(this, "DockerSessionFunction")
+                    .functionName(RUNNER_NAME + "-docker-session")
+                    .runtime(Runtime.JAVA_25)
+                    .architecture(Architecture.ARM_64)
+                    .handler("ai.codriverlabs.scaleoutbuild.codebuild.runtime.DockerSessionHandler::handleRequest")
+                    .code(Code.fromAsset(runnerJar))
+                    .memorySize(512)
+                    .timeout(Duration.seconds(60))
+                    .role(dockerSessionRole)
+                    .logGroup(runnerLogGroup)
+                    .environment(dockerSessionEnvironment)
+                    .build();
+
+            CfnOutput.Builder.create(this, "DockerSessionFunctionArn")
+                    .value(dockerSessionFunction.getFunctionArn())
+                    .description("IAM-invoked Lambda that creates local-proxy Docker sessions")
+                    .build();
         }
 
         // --- EventBridge reaper ---------------------------------------------------------------

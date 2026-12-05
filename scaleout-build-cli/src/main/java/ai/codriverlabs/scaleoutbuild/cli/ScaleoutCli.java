@@ -4,6 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.cli;
 
 import ai.codriverlabs.scaleoutbuild.cli.command.BuildsCommand;
+import ai.codriverlabs.scaleoutbuild.cli.command.DockerCommand;
 import ai.codriverlabs.scaleoutbuild.cli.command.ImagesCommand;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClient;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClientException;
@@ -37,7 +38,7 @@ import picocli.CommandLine.Option;
         name = "scaleout",
         description = "scaleout-build control plane CLI",
         version = "scaleout-build-cli 1.0.1",
-        subcommands = {BuildsCommand.class, ImagesCommand.class},
+        subcommands = {BuildsCommand.class, ImagesCommand.class, DockerCommand.class},
         mixinStandardHelpOptions = true)
 public class ScaleoutCli implements Callable<Integer> {
 
@@ -60,6 +61,10 @@ public class ScaleoutCli implements Callable<Integer> {
     boolean rawJson;
 
     private ControlPlaneClient lazyClient;
+
+    public String regionName() {
+        return region;
+    }
 
     /**
      * Lazily constructs the client. Called by subcommands after picocli has bound the options.

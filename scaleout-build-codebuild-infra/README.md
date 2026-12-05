@@ -20,6 +20,9 @@ plane.
   `StepFunctionsRenderer`, with a scoped Lambda-invoke role.
 - Fargate task/execution roles, MicroVM execution role (when configured), and scoped
   `iam:PassRole`/network-connector permissions.
+- When `microvmImageArn` is configured: an IAM-invoked `DockerSessionFunction` and a
+  `scaleout-codebuild-docker-sessions` table. The local proxy uses this function to start and stop a
+  dedicated Docker-capable MicroVM; no public Docker endpoint is created.
 
 ## Build and synth
 
@@ -93,7 +96,8 @@ The Lambda receives the `RuntimeConfig` variables used by the runner module:
 `RunnerBucketName`, `RunnerTableName`, `RunnerStateMachineArn`, `RunnerClusterArn`,
 `RunnerLogGroupName`, `RunnerFunctionArn`, `RunnerTaskDefinitionArn`, `RunnerTaskRoleArn`,
 `RunnerExecutionRoleArn`, `RunnerSecurityGroupId`, `RunnerVpcId`, and (when created)
-`MicrovmExecutionRoleArn`.
+`MicrovmExecutionRoleArn`. When MicroVM is enabled, the stack also emits
+`DockerSessionFunctionArn` for the local-proxy session Lambda.
 
 ## Security notes
 
@@ -115,3 +119,7 @@ The Lambda receives the `RuntimeConfig` variables used by the runner module:
   references outside the allowlist before launch.
 - The control Lambda has the broader run-record/object permissions it needs to orchestrate and
   reap jobs.
+- The local Docker session function has no public URL. Callers need only `lambda:InvokeFunction`
+  on it. Its MicroVM execution role has no S3 or secret access; it can write CloudWatch logs only.
+  Docker build traffic goes directly from the caller's loopback proxy to the MicroVM HTTPS
+  ingress, never through Lambda.

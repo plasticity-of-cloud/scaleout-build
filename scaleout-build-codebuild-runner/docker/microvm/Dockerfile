@@ -45,7 +45,7 @@ RUN chmod 0755 /opt/scaleout-codebuild/microvm-entrypoint.sh
 WORKDIR /workspace
 
 # The MicroVM platform calls /ready and /run on this port. It must match the Hooks.port used by
-# create-microvm-image.sh (9000).
-EXPOSE 9000
+# create-microvm-image.sh (9000). Docker API traffic from the local Scaleout proxy uses 8080.
+EXPOSE 9000 8080
 
 ENTRYPOINT ["/opt/scaleout-codebuild/microvm-entrypoint.sh"]

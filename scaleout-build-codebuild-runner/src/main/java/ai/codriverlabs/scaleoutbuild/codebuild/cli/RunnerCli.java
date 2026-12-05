@@ -18,6 +18,8 @@ import picocli.CommandLine.ScopeType;
  * scaleout-codebuild plan     --project project.json --buildspec buildspec.yml --runner-config runner.json --output plan.json
  * scaleout-codebuild run      --project project.json --buildspec buildspec.yml --runner-config runner.json \
  *                             --source ./src --state-machine-arn arn:aws:states:... --artifact-bucket my-runner-artifacts --wait
+ * eval "$(scaleout-codebuild docker-env --gateway docker-build.example.com --token-secret-arn arn:...)"
+ * docker build .
  * </pre>
  *
  * <p>Exit codes: 0 success, 1 internal/execution failure, 2 validation or command-line usage error.
@@ -30,7 +32,8 @@ import picocli.CommandLine.ScopeType;
         subcommands = {
             ValidateCommand.class,
             PlanCommand.class,
-            RunCommand.class
+            RunCommand.class,
+            DockerEnvCommand.class
         })
 public final class RunnerCli implements Callable<Integer> {
 

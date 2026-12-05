@@ -22,6 +22,8 @@ import software.amazon.awscdk.services.dynamodb.BillingMode;
 import software.amazon.awscdk.services.dynamodb.PointInTimeRecoverySpecification;
 import software.amazon.awscdk.services.dynamodb.Table;
 import software.amazon.awscdk.services.ec2.IpAddresses;
+import software.amazon.awscdk.services.ec2.Peer;
+import software.amazon.awscdk.services.ec2.Port;
 import software.amazon.awscdk.services.ec2.SecurityGroup;
 import software.amazon.awscdk.services.ec2.SubnetConfiguration;
 import software.amazon.awscdk.services.ec2.SubnetSelection;
@@ -35,10 +37,20 @@ import software.amazon.awscdk.services.ecs.ContainerDefinitionOptions;
 import software.amazon.awscdk.services.ecs.ContainerImage;
 import software.amazon.awscdk.services.ecs.ContainerInsights;
 import software.amazon.awscdk.services.ecs.CpuArchitecture;
+import software.amazon.awscdk.services.ecs.FargateService;
 import software.amazon.awscdk.services.ecs.FargateTaskDefinition;
 import software.amazon.awscdk.services.ecs.LogDriver;
 import software.amazon.awscdk.services.ecs.OperatingSystemFamily;
+import software.amazon.awscdk.services.ecs.PortMapping;
 import software.amazon.awscdk.services.ecs.RuntimePlatform;
+import software.amazon.awscdk.services.elasticloadbalancingv2.HealthCheck;
+import software.amazon.awscdk.services.elasticloadbalancingv2.ListenerCertificate;
+import software.amazon.awscdk.services.elasticloadbalancingv2.NetworkListener;
+import software.amazon.awscdk.services.elasticloadbalancingv2.NetworkLoadBalancer;
+import software.amazon.awscdk.services.elasticloadbalancingv2.NetworkTargetGroup;
+import software.amazon.awscdk.services.elasticloadbalancingv2.Protocol;
+import software.amazon.awscdk.services.elasticloadbalancingv2.SslPolicy;
+import software.amazon.awscdk.services.elasticloadbalancingv2.TargetType;
 import software.amazon.awscdk.services.events.Rule;
 import software.amazon.awscdk.services.events.RuleTargetInput;
 import software.amazon.awscdk.services.events.Schedule;
@@ -57,6 +69,8 @@ import software.amazon.awscdk.services.logs.RetentionDays;
 import software.amazon.awscdk.services.s3.BlockPublicAccess;
 import software.amazon.awscdk.services.s3.Bucket;
 import software.amazon.awscdk.services.s3.BucketEncryption;
+import software.amazon.awscdk.services.secretsmanager.Secret;
+import software.amazon.awscdk.services.secretsmanager.SecretStringGenerator;
 import software.amazon.awscdk.services.stepfunctions.DefinitionBody;
 import software.amazon.awscdk.services.stepfunctions.StateMachine;
 import software.amazon.awscdk.services.stepfunctions.StateMachineType;
@@ -458,6 +472,234 @@ public class CodeBuildRunnerStack extends Stack {
                 .definitionBody(DefinitionBody.fromString(definition))
                 .role(stateMachineRole)
                 .build();
+
+        // --- Optional single-command Docker build gateway ---------------------------------------
+        //
+        // A normal `docker build` needs a long-lived, streaming TCP connection and a build context
+        // that can be arbitrarily large. That cannot go through the runner Lambda (6 MB request
+        // limit) or the Lambda MicroVM endpoint directly (it requires AWS-issued per-MicroVM
+        // headers). The gateway is therefore a separate Fargate data-plane service:
+        //
+        //   docker CLI -> NLB TLS -> gateway -> dedicated MicroVM dockerd
+        //
+        // The caller supplies a deployment token and a random session id in DOCKER_HOST's path.
+        // The gateway validates the token, lazily starts one MicroVM for that session, and relays
+        // bytes without buffering. One session can build/tag/push and then be abandoned; idle and
+        // absolute TTLs terminate the MicroVM.
+        String dockerBuildCertificateArn = context("dockerBuildCertificateArn", "");
+        String dockerBuildHostname = context("dockerBuildHostname", "");
+        String dockerGatewayImage = context("dockerGatewayImage", "");
+        if (!dockerBuildCertificateArn.isBlank()
+                && (microvmImageArn.isBlank() || microvmImageVersion.isBlank())) {
+            throw new IllegalArgumentException(
+                    "dockerBuildCertificateArn requires microvmImageArn/microvmImageVersion");
+        }
+        if (!dockerBuildCertificateArn.isBlank() && !microvmImageArn.isBlank()) {
+            Secret dockerToken = Secret.Builder.create(this, "DockerGatewayToken")
+                    .description("Deployment bearer token for the Scaleout Docker build gateway")
+                    .generateSecretString(SecretStringGenerator.builder()
+                            .secretStringTemplate("{\"token\":\"\"}")
+                            .generateStringKey("token")
+                            .excludePunctuation(true)
+                            .passwordLength(48)
+                            .build())
+                    .build();
+
+            Table dockerSessions = Table.Builder.create(this, "DockerSessions")
+                    .tableName("scaleout-codebuild-docker-sessions")
+                    .partitionKey(Attribute.builder()
+                            .name("sessionKey").type(AttributeType.STRING).build())
+                    .billingMode(BillingMode.PAY_PER_REQUEST)
+                    .timeToLiveAttribute("ttl")
+                    .pointInTimeRecoverySpecification(PointInTimeRecoverySpecification.builder()
+                            .pointInTimeRecoveryEnabled(true).build())
+                    .removalPolicy(RemovalPolicy.DESTROY)
+                    .build();
+
+            Role gatewayTaskRole = Role.Builder.create(this, "DockerGatewayTaskRole")
+                    .assumedBy(new ServicePrincipal("ecs-tasks.amazonaws.com"))
+                    .description("Runs the Scaleout Docker build gateway and its MicroVMs")
+                    .build();
+            dockerToken.grantRead(gatewayTaskRole);
+            dockerSessions.grantReadWriteData(gatewayTaskRole);
+            runnerLogGroup.grantWrite(gatewayTaskRole);
+            gatewayTaskRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("lambda:RunMicrovm"))
+                    .resources(List.of(microvmImageArn))
+                    .build());
+            gatewayTaskRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of(
+                            "lambda:GetMicrovm",
+                            "lambda:TerminateMicrovm",
+                            "lambda:CreateMicrovmAuthToken"))
+                    .resources(List.of("*"))
+                    .build());
+            gatewayTaskRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("iam:PassRole"))
+                    .resources(List.of(microvmExecutionRoleArn))
+                    .conditions(Map.of("StringEquals",
+                            Map.of("iam:PassedToService", "lambda.amazonaws.com")))
+                    .build());
+            List<String> gatewayConnectors = new ArrayList<>(List.of(
+                    String.format("arn:aws:lambda:%s:aws:network-connector:aws-network-connector:INTERNET_EGRESS",
+                            this.getRegion()),
+                    String.format("arn:aws:lambda:%s:aws:network-connector:aws-network-connector:HTTP_INGRESS",
+                            this.getRegion())));
+            if (!microvmVpcEgressConnectorArn.isBlank()) {
+                gatewayConnectors.add(microvmVpcEgressConnectorArn);
+            }
+            gatewayTaskRole.addToPolicy(PolicyStatement.Builder.create()
+                    .effect(Effect.ALLOW)
+                    .actions(List.of("lambda:PassNetworkConnector"))
+                    .resources(gatewayConnectors)
+                    .build());
+
+            ContainerImage gatewayImage;
+            if (!dockerGatewayImage.isBlank()) {
+                gatewayImage = ContainerImage.fromRegistry(dockerGatewayImage);
+            } else {
+                DockerImageAsset gatewayAsset = DockerImageAsset.Builder.create(
+                                this, "DockerGatewayImage")
+                        .directory("../scaleout-build-codebuild-runner")
+                        .file("docker/gateway/Dockerfile")
+                        .platform(arm64 ? Platform.LINUX_ARM64 : Platform.LINUX_AMD64)
+                        .build();
+                gatewayAsset.getRepository().grantPull(executionRole);
+                gatewayImage = ContainerImage.fromDockerImageAsset(gatewayAsset);
+            }
+
+            FargateTaskDefinition gatewayTask = FargateTaskDefinition.Builder.create(
+                            this, "DockerGatewayTaskDefinition")
+                    .family(RUNNER_NAME + "-docker-gateway")
+                    .cpu(1024)
+                    .memoryLimitMiB(2048)
+                    .executionRole(executionRole)
+                    .taskRole(gatewayTaskRole)
+                    .runtimePlatform(RuntimePlatform.builder()
+                            .cpuArchitecture(arm64 ? CpuArchitecture.ARM64 : CpuArchitecture.X86_64)
+                            .operatingSystemFamily(OperatingSystemFamily.LINUX)
+                            .build())
+                    .build();
+
+            Map<String, String> gatewayEnvironment = new HashMap<>();
+            gatewayEnvironment.put("SCALEOUT_DOCKER_GATEWAY_TOKEN_SECRET_ARN",
+                    dockerToken.getSecretArn());
+            gatewayEnvironment.put("SCALEOUT_DOCKER_SESSION_TABLE", dockerSessions.getTableName());
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_IMAGE_ARN", microvmImageArn);
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_IMAGE_VERSION", microvmImageVersion);
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_EXECUTION_ROLE_ARN",
+                    microvmExecutionRoleArn);
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_HTTP_INGRESS_ARN",
+                    String.format("arn:aws:lambda:%s:aws:network-connector:aws-network-connector:HTTP_INGRESS",
+                            this.getRegion()));
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_VPC_EGRESS_CONNECTOR_ARN",
+                    microvmVpcEgressConnectorArn);
+            gatewayEnvironment.put("SCALEOUT_DOCKER_MICROVM_LOG_GROUP",
+                    runnerLogGroup.getLogGroupName());
+
+            gatewayTask.addContainer("gateway", ContainerDefinitionOptions.builder()
+                    .containerName("docker-gateway")
+                    .image(gatewayImage)
+                    .essential(true)
+                    .environment(gatewayEnvironment)
+                    .portMappings(List.of(PortMapping.builder()
+                            .containerPort(8080)
+                            .protocol(software.amazon.awscdk.services.ecs.Protocol.TCP)
+                            .build()))
+                    .logging(LogDriver.awsLogs(AwsLogDriverProps.builder()
+                            .logGroup(runnerLogGroup)
+                            .streamPrefix("docker-gateway")
+                            .build()))
+                    .build());
+
+            SecurityGroup gatewaySecurityGroup = SecurityGroup.Builder.create(
+                            this, "DockerGatewaySecurityGroup")
+                    .vpc(vpc)
+                    .description("Scaleout Docker gateway: NLB traffic only")
+                    .allowAllOutbound(true)
+                    .build();
+
+            SecurityGroup nlbSecurityGroup = SecurityGroup.Builder.create(
+                            this, "DockerGatewayNlbSecurityGroup")
+                    .vpc(vpc)
+                    .description("Public TLS ingress for Scaleout Docker builds")
+                    .allowAllOutbound(true)
+                    .build();
+            nlbSecurityGroup.addIngressRule(Peer.anyIpv4(), Port.tcp(443),
+                    "Docker clients");
+
+            gatewaySecurityGroup.addIngressRule(
+                    Peer.securityGroupId(nlbSecurityGroup.getSecurityGroupId()),
+                    Port.tcp(8080), "NLB targets");
+            gatewaySecurityGroup.addIngressRule(
+                    Peer.ipv4(vpc.getVpcCidrBlock()), Port.tcp(8080),
+                    "NLB health checks");
+
+            NetworkLoadBalancer dockerNlb = NetworkLoadBalancer.Builder.create(
+                            this, "DockerGatewayNlb")
+                    .vpc(vpc)
+                    .internetFacing(true)
+                    .crossZoneEnabled(true)
+                    .securityGroups(List.of(nlbSecurityGroup))
+                    .vpcSubnets(SubnetSelection.builder()
+                            .subnetType(SubnetType.PUBLIC).build())
+                    .build();
+
+            FargateService gatewayService = FargateService.Builder.create(
+                            this, "DockerGatewayService")
+                    .cluster(cluster)
+                    .taskDefinition(gatewayTask)
+                    .desiredCount(1)
+                    .assignPublicIp(true)
+                    .securityGroups(List.of(gatewaySecurityGroup))
+                    .vpcSubnets(SubnetSelection.builder()
+                            .subnetType(SubnetType.PUBLIC).build())
+                    .build();
+
+            NetworkTargetGroup dockerTargetGroup = NetworkTargetGroup.Builder.create(
+                            this, "DockerGatewayTargetGroup")
+                    .vpc(vpc)
+                    .port(8080)
+                    .protocol(Protocol.TCP)
+                    .targetType(TargetType.IP)
+                    .targets(List.of(gatewayService))
+                    .proxyProtocolV2(true)
+                    .deregistrationDelay(Duration.seconds(30))
+                    .healthCheck(HealthCheck.builder()
+                            .protocol(Protocol.HTTP)
+                            .path("/healthz")
+                            .port("8080")
+                            .interval(Duration.seconds(30))
+                            .timeout(Duration.seconds(5))
+                            .healthyThresholdCount(2)
+                            .unhealthyThresholdCount(2)
+                            .build())
+                    .build();
+
+            NetworkListener.Builder.create(this, "DockerGatewayListener")
+                    .loadBalancer(dockerNlb)
+                    .port(443)
+                    .protocol(Protocol.TLS)
+                    .certificates(List.of(ListenerCertificate.fromArn(dockerBuildCertificateArn)))
+                    .sslPolicy(SslPolicy.RECOMMENDED_TLS)
+                    .tcpIdleTimeout(Duration.seconds(6000))
+                    .defaultTargetGroups(List.of(dockerTargetGroup))
+                    .build();
+
+            String dockerEndpointHost = dockerBuildHostname.isBlank()
+                    ? dockerNlb.getLoadBalancerDnsName() : dockerBuildHostname;
+            CfnOutput.Builder.create(this, "DockerBuildEndpoint")
+                    .value("tcp://" + dockerEndpointHost + ":443")
+                    .description("DOCKER_HOST prefix; append /<token>/<session> via docker-env")
+                    .build();
+            CfnOutput.Builder.create(this, "DockerBuildTokenSecretArn")
+                    .value(dockerToken.getSecretArn())
+                    .description("Secret passed to scaleout-codebuild docker-env")
+                    .build();
+        }
 
         // --- Outputs --------------------------------------------------------------------------
 

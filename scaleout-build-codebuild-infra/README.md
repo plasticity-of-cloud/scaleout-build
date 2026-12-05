@@ -20,6 +20,9 @@ plane.
   `StepFunctionsRenderer`, with a scoped Lambda-invoke role.
 - Fargate task/execution roles, MicroVM execution role (when configured), and scoped
   `iam:PassRole`/network-connector permissions.
+- Optional Docker build gateway: a Fargate service behind a TLS NLB, a DynamoDB session table,
+  and a Secrets Manager bearer token. Provisioned only when `dockerBuildCertificateArn` and the
+  MicroVM image context are supplied.
 
 ## Build and synth
 
@@ -41,6 +44,18 @@ supplied. A machine without Docker can still synth with a prebuilt image:
 
 ```bash
 npx cdk synth -c runnerImage=123456789012.dkr.ecr.eu-west-1.amazonaws.com/runner:latest
+```
+
+The optional Docker gateway also builds its image unless `dockerGatewayImage` is supplied:
+
+```bash
+npx cdk synth \
+  -c runnerImage=123456789012.dkr.ecr.eu-west-1.amazonaws.com/runner:latest \
+  -c dockerGatewayImage=123456789012.dkr.ecr.eu-west-1.amazonaws.com/docker-gateway:latest \
+  -c microvmImageArn=arn:aws:lambda:eu-west-1:123456789012:microvm-image:runner \
+  -c microvmImageVersion=1 \
+  -c dockerBuildCertificateArn=arn:aws:acm:eu-west-1:123456789012:certificate/... \
+  -c dockerBuildHostname=docker-build.example.com
 ```
 
 ## Context
@@ -65,6 +80,9 @@ npx cdk synth -c runnerImage=123456789012.dkr.ecr.eu-west-1.amazonaws.com/runner
 | `microvmExecutionRoleArn` | empty | Use an existing MicroVM execution role; otherwise one is created |
 | `microvmVpcEgressConnectorArn` | empty | Optional VPC egress connector for Docker jobs |
 | `microvmEcrRepositoryArns` | empty | Comma-separated repositories the MicroVM role may push to |
+| `dockerBuildCertificateArn` | empty | ACM certificate for the public Docker gateway; enables the gateway when set with MicroVM image context |
+| `dockerBuildHostname` | empty (NLB DNS name) | Public hostname to print in `DockerBuildEndpoint` |
+| `dockerGatewayImage` | empty (build `docker/gateway/Dockerfile`) | Prebuilt Docker gateway image URI |
 | `workerSecretArns` | empty (secret resolution disabled) | Secrets Manager ARNs the worker roles may read; also list them in runner.json `security.allowedSecretArns` |
 | `workerSsmParameterArns` | empty (parameter resolution disabled) | SSM parameter ARNs the worker roles may read; also list them in runner.json `security.allowedSsmParameterArns` |
 | `account`, `region` | unset | Optional explicit CDK environment |
@@ -93,7 +111,8 @@ The Lambda receives the `RuntimeConfig` variables used by the runner module:
 `RunnerBucketName`, `RunnerTableName`, `RunnerStateMachineArn`, `RunnerClusterArn`,
 `RunnerLogGroupName`, `RunnerFunctionArn`, `RunnerTaskDefinitionArn`, `RunnerTaskRoleArn`,
 `RunnerExecutionRoleArn`, `RunnerSecurityGroupId`, `RunnerVpcId`, and (when created)
-`MicrovmExecutionRoleArn`.
+`MicrovmExecutionRoleArn`. When the Docker gateway is enabled, the stack also emits
+`DockerBuildEndpoint` and `DockerBuildTokenSecretArn`.
 
 ## Security notes
 
@@ -115,3 +134,14 @@ The Lambda receives the `RuntimeConfig` variables used by the runner module:
   references outside the allowlist before launch.
 - The control Lambda has the broader run-record/object permissions it needs to orchestrate and
   reap jobs.
+- The optional Docker gateway accepts no direct task ingress: its security group allows port 8080
+  only from the NLB security group/VPC health-check path. The NLB is the only public listener and
+  uses PROXY protocol v2 so the gateway can recover the real client IP without opening the task
+  security group to arbitrary sources.
+- The gateway's deployment token is a bearer secret. `docker-env` places it in `DOCKER_HOST`'s
+  path because that is the only per-request value the stock Docker CLI preserves. Treat the
+  resulting `DOCKER_HOST` as sensitive and avoid logging it.
+- Docker BuildKit's `/grpc` and `/session` hijack requests do not carry `DOCKER_HOST`'s path. The
+  gateway binds those connections to the most recently authenticated session from the same client
+  IP and rejects a second session while one is active. This is suitable for a single-tenant
+  deployment, not a shared multi-tenant ingress.

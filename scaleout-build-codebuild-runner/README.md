@@ -79,79 +79,9 @@ The worker resolves secrets inside the execution boundary, writes status to
 - `docker/worker/Dockerfile` — Fargate worker. No Docker daemon; ordinary jobs only.
 - `docker/microvm/` — Docker-builder MicroVM image. See its README for the image-build role and
   `additionalOsCapabilities=["ALL"]` requirement.
-- `docker/gateway/Dockerfile` — streaming Docker Engine API gateway used by the optional
-  single-command Docker build endpoint.
 
 The MicroVM image is built separately and supplied to the CDK stack through `microvmImageArn` and
 `microvmImageVersion`. This is a deployment-time choice; buildspec callers cannot select an image.
-
-## Single-command remote Docker build
-
-The optional Docker gateway lets a normal Docker CLI build run on a dedicated, short-lived
-Lambda MicroVM instead of the developer's machine:
-
-```bash
-eval "$(java -jar scaleout-build-codebuild-runner.jar docker-env \
-  --gateway docker-build.example.com \
-  --token-secret-arn arn:aws:secretsmanager:eu-west-1:123456789012:secret:...)"
-
-docker build -t registry.example.com/app:1.0 .
-docker push registry.example.com/app:1.0   # same session, same MicroVM
-```
-
-`docker-env` prints a `DOCKER_HOST` of the form
-`tcp://docker-build.example.com:443/<deployment-token>/<session-id>`. Docker preserves the path
-prefix on normal API requests, so no wrapper and no custom Docker client configuration is needed.
-The gateway starts one MicroVM for that session on the first request, keeps it warm for subsequent
-build/tag/push calls, and terminates it after the idle timeout (15 minutes by default, 2 hours
-absolute maximum).
-
-### Why a gateway exists
-
-A Docker build context is a large, streaming HTTP request, and BuildKit uses upgraded `/grpc` and
-`/session` connections. Neither fits the runner Lambda's request limits. The gateway is a Fargate
-service behind a TLS Network Load Balancer:
-
-```
-docker CLI ──TLS──> NLB ──> Docker build gateway ──HTTPS + MicroVM token──> dockerd in MicroVM
-```
-
-It streams bytes and never buffers the build context. The MicroVM is the isolation boundary, so
-each session gets its own Docker daemon, image cache, and credentials.
-
-### Deployment
-
-The gateway reads its deployment token at startup. Rotate the secret and restart the gateway ECS
-service to invalidate old tokens. Because the token is embedded in `DOCKER_HOST`, treat that value
-as sensitive and avoid printing it in CI logs or error reports.
-
-The gateway is opt-in. It is synthesized only when both of these are set:
-
-- `microvmImageArn` and `microvmImageVersion`, pointing at the Docker-builder MicroVM image;
-- `dockerBuildCertificateArn`, an ACM certificate for the gateway's public hostname.
-
-An optional `dockerBuildHostname` sets the hostname printed in the `DockerBuildEndpoint` output;
-otherwise the NLB DNS name is used. Point a DNS CNAME at the NLB and use a certificate covering the
-chosen hostname. The stack also outputs `DockerBuildTokenSecretArn`, which is passed to
-`docker-env`.
-
-The gateway listens for BuildKit as well as classic builds. Docker's `/grpc` and `/session` hijack
-requests do not include `DOCKER_HOST`'s path, so the gateway binds them to the most recently
-authenticated session from the same client IP. The NLB target group uses PROXY protocol v2 so the
-gateway sees the real client IP without exposing the task to the internet directly. **One active
-Docker session per client IP is therefore supported.** Treat the deployment token as a secret and
-use the endpoint in a trusted single-tenant CI/development environment; per-user tokens and mTLS
-are the next hardening step.
-
-### Compatibility notes
-
-- Build, tag, push, image inspection, and BuildKit sessions are proxied. The implementation is
-  validated with classic `DOCKER_BUILDKIT=0` and default BuildKit builds.
-- `docker run` is not exposed by the gateway's resource allowlist. A container's published ports
-  and bind mounts would refer to the MicroVM, not the caller's machine, so run support needs a
-  separate design.
-- The built image lives in the session's MicroVM. Push it before the session expires; it is not
-  automatically copied back to the caller's local Docker daemon.
 
 ## Verification status
 

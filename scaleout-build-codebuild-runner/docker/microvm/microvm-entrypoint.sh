@@ -17,7 +17,6 @@ if [[ "${SCALEOUT_RUNNER_START_DOCKERD:-true}" == "true" ]]; then
     echo "starting dockerd"
     nohup dockerd \
         --host=unix:///var/run/docker.sock \
-        --host=tcp://0.0.0.0:8080 \
         --storage-driver=overlay2 \
         --log-level=warn \
         > /var/log/scaleout-codebuild-dockerd.log 2>&1 &

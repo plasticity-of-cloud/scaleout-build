@@ -108,7 +108,8 @@ session binding in this design.
 
 `DockerSessionFunctionArn` is emitted by the stack when `microvmImageArn` and
 `microvmImageVersion` are configured. Callers need only `lambda:InvokeFunction` on that function;
-see `docs/iam/kiro-docker-build-test.md`.
+see `docs/iam/kiro-docker-build-test.md`. Session ids are random bearer capabilities for the
+short-lived session; grant invocation only to trusted principals.
 
 ## Container images
 

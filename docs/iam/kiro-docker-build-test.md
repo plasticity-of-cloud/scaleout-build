@@ -33,6 +33,9 @@ There is no Secrets Manager permission, no ECR permission, and no EC2/ECS/Dynamo
 the test role. The session function's own role starts the MicroVM and mints its short-lived,
 port-scoped ingress token. The Docker build traffic never passes through Lambda.
 
+Session IDs are random bearer capabilities for the short-lived session. Grant `lambda:InvokeFunction`
+only to trusted test principals, and do not log the session ID or token.
+
 ## Network and runtime requirements
 
 The Kiro session needs:

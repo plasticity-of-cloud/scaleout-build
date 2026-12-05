@@ -24,6 +24,12 @@ import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueReques
  * docker build -t registry.example.com/app:tag .
  * </pre>
  *
+ * <p>If {@code SCALEOUT_DOCKER_TOKEN} is already present in the environment, {@code
+ * --token-secret-arn} may be omitted and no AWS API call is made. That is the zero-IAM path for a
+ * Kiro Web/Cloud test session: inject the token as a secret and keep the session's IAM role free of
+ * Secrets Manager permissions. The emitted {@code DOCKER_HOST} still contains the token, so it
+ * must be captured with {@code eval} and never logged.
+ *
  * <p>The generated session id isolates this shell's Docker daemon. Re-run the command for a fresh
  * daemon; keep the same environment for a build followed by {@code docker push}.
  */
@@ -40,8 +46,9 @@ public final class DockerEnvCommand implements Callable<Integer> {
             description = "Gateway host or URL, with or without tcp:// and :443")
     String gateway;
 
-    @Option(names = "--token-secret-arn", required = true,
-            description = "Secrets Manager ARN containing the deployment Docker token")
+    @Option(names = "--token-secret-arn",
+            description = "Secrets Manager ARN containing the deployment token. "
+                    + "Optional when SCALEOUT_DOCKER_TOKEN is set")
     String tokenSecretArn;
 
     @Option(names = "--session-id",
@@ -50,17 +57,13 @@ public final class DockerEnvCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        String token;
-        try (SecretsManagerClient secrets = SecretsManagerClient.builder()
-                .region(Region.of(AwsClients.regionName(parent == null ? null : parent.region)))
-                .httpClientBuilder(UrlConnectionHttpClient.builder())
-                .build()) {
-            String secret = secrets.getSecretValue(GetSecretValueRequest.builder()
-                    .secretId(tokenSecretArn).build()).secretString();
-            token = DockerGatewayConfig.tokenFromSecretString(secret);
-        } catch (RuntimeException e) {
-            throw new CliException(CliSupport.EXIT_INTERNAL,
-                    "failed to read Docker gateway token: " + e.getMessage());
+        String token = tokenFromEnvironment();
+        if (token == null) {
+            if (tokenSecretArn == null || tokenSecretArn.isBlank()) {
+                throw new CliException(CliSupport.EXIT_VALIDATION,
+                        "set SCALEOUT_DOCKER_TOKEN or pass --token-secret-arn");
+            }
+            token = tokenFromSecretsManager();
         }
 
         String session = sessionId == null || sessionId.isBlank()
@@ -77,6 +80,25 @@ public final class DockerEnvCommand implements Callable<Integer> {
         System.out.println("export DOCKER_TLS_VERIFY=1");
         System.out.println("# Run docker build/push while this environment is active.");
         return CliSupport.EXIT_SUCCESS;
+    }
+
+    private static String tokenFromEnvironment() {
+        String token = System.getenv("SCALEOUT_DOCKER_TOKEN");
+        return token == null || token.isBlank() ? null : token.trim();
+    }
+
+    private String tokenFromSecretsManager() {
+        try (SecretsManagerClient secrets = SecretsManagerClient.builder()
+                .region(Region.of(AwsClients.regionName(parent == null ? null : parent.region)))
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .build()) {
+            String secret = secrets.getSecretValue(GetSecretValueRequest.builder()
+                    .secretId(tokenSecretArn).build()).secretString();
+            return DockerGatewayConfig.tokenFromSecretString(secret);
+        } catch (RuntimeException e) {
+            throw new CliException(CliSupport.EXIT_INTERNAL,
+                    "failed to read Docker gateway token: " + e.getMessage());
+        }
     }
 
     private static String normalizeGateway(String value) {

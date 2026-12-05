@@ -106,12 +106,6 @@ The gateway starts one MicroVM for that session on the first request, keeps it w
 build/tag/push calls, and terminates it after the idle timeout (15 minutes by default, 2 hours
 absolute maximum).
 
-For Kiro Web/Cloud or other CI sessions, set `SCALEOUT_DOCKER_TOKEN` from the deployment secret and
-omit `--token-secret-arn`; that path needs no AWS IAM permissions. If the session reads the secret
-itself, one `secretsmanager:GetSecretValue` grant on the exact secret is sufficient. See
-[`docs/iam/kiro-docker-build-test.md`](../docs/iam/kiro-docker-build-test.md) and its
-[least-privilege policy template](../docs/iam/kiro-docker-build-test-policy.json).
-
 ### Why a gateway exists
 
 A Docker build context is a large, streaming HTTP request, and BuildKit uses upgraded `/grpc` and

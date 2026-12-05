@@ -1,6 +1,7 @@
 # Design: CodeBuild-compatible runner
 
-**Status:** proposed; implementation is tracked separately from this document.
+**Status:** design implemented in [#113](https://github.com/plasticity-of-cloud/scaleout-build/pull/113);
+this document remains the compatibility contract.
 
 ## 1. Summary
 
@@ -131,7 +132,11 @@ following subset:
     "subnetIds": ["subnet-a"],
     "securityGroupIds": ["sg-a"],
     "taskExecutionRoleArn": "arn:aws:iam::...:role/runner-execution",
-    "taskRoleArn": "arn:aws:iam::...:role/runner-task"
+    "taskRoleArn": "arn:aws:iam::...:role/runner-task",
+    "image": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/runner:latest",
+    "cpu": 4096,
+    "memoryMiB": 8192,
+    "architecture": "x86_64"
   },
   "microvm": {
     "imageArn": "arn:aws:lambda:...:microvm-image:codebuild-runner",
@@ -144,6 +149,18 @@ following subset:
   },
   "logs": {
     "groupName": "/scaleout-codebuild/runner"
+  },
+  "docker": {
+    "repository": "123456789012.dkr.ecr.eu-west-1.amazonaws.com/my-app",
+    "imageTag": "latest"
+  },
+  "security": {
+    "allowedSecretArns": [
+      "arn:aws:secretsmanager:eu-west-1:123456789012:secret:build/*"
+    ],
+    "allowedSsmParameterArns": [
+      "arn:aws:ssm:eu-west-1:123456789012:parameter/build/*"
+    ]
   },
   "github": {
     "checkName": "scaleout-codebuild"
@@ -181,8 +198,8 @@ the runner does not clone arbitrary repositories with a caller's credentials.
 | `run-as` | Rejected; phase 1 runs as the image's configured user |
 | `env.shell` | Rejected; the runner uses `/bin/bash` |
 | `env.variables` | Supported; values are not secrets |
-| `env.parameter-store` | Supported through SSM at worker start; values are masked |
-| `env.secrets-manager` | Supported through Secrets Manager at worker start; values are masked |
+| `env.parameter-store` | Supported through SSM at worker start; values are masked. References must be allowed by `security.allowedSsmParameterArns` and the worker IAM role |
+| `env.secrets-manager` | Supported through Secrets Manager at worker start; values are masked. References must be allowed by `security.allowedSecretArns` and the worker IAM role |
 | `env.exported-variables` | Rejected; there is no CodePipeline integration |
 | `env.git-credential-helper` | Rejected |
 | `proxy` | Rejected |
@@ -263,8 +280,8 @@ Artifact upload is attempted even when the job failed, so test output and diagno
 JUnit XML reports are parsed into a runner-owned report model:
 
 ```text
-runs/<runId>/reports/<reportGroup>/report.json
-runs/<runId>/reports/<reportGroup>/raw/<file>
+runs/<prefix>/<runId>/reports/<reportGroup>/report.json
+runs/<prefix>/<runId>/reports/<reportGroup>/raw/<file>
 ```
 
 The report records total/passed/failed/skipped/error counts, durations, suite names, and test cases.
@@ -315,12 +332,12 @@ Step Functions Standard state machine
 independently of the native-build control plane and shares no DynamoDB table, S3 prefix, ECS task
 role, log group, or state machine with it.
 
-**`scaleout-build-codebuild-worker`** — container image built from the runner module. It contains a
-JDK, Bash, Git, the runner worker JAR, and a small entrypoint. The Fargate image does not start a
-Docker daemon.
+**`scaleout-build-codebuild-runner/docker/worker`** — container image built from the runner module.
+It contains a JDK, Bash, Git, the runner worker JAR, and a small entrypoint. The Fargate image does
+not start a Docker daemon.
 
-**`scaleout-build-codebuild-docker-builder`** — MicroVM image based on the worker image with
-`dockerd`, the Docker CLI, and the runner hook server. It is created with
+**`scaleout-build-codebuild-runner/docker/microvm`** — MicroVM image definition based on the
+worker image with `dockerd`, the Docker CLI, and the runner hook server. It is created with
 `additionalOsCapabilities=["ALL"]` so the daemon can create the namespaces/mounts it needs inside
 the MicroVM isolation boundary. The image is versioned and its ARN/version are runner configuration;
 it is not built from caller input.
@@ -337,11 +354,12 @@ S3 before execution and is the only input the worker needs besides source and se
 {
   "schemaVersion": 1,
   "runId": "01J...",
-  "project": "example",
-  "backend": "FARGATE",
+  "jobId": "main",
+  "projectName": "example",
+  "backend": "fargate",
   "timeoutMinutes": 60,
   "source": { "bucket": "...", "key": "runs/.../source.zip" },
-  "workspace": { "bucket": "...", "prefix": "runs/.../workspace" },
+  "workspace": { "bucket": "...", "prefix": "runs/.../workspace/main" },
   "environment": {
     "variables": { "MAVEN_OPTS": "-Xmx2g" },
     "parameterStore": {},
@@ -349,11 +367,17 @@ S3 before execution and is the only input the worker needs besides source and se
   },
   "phases": [
     { "name": "install", "commands": ["mvn -q -DskipTests install"] },
-    { "name": "build", "commands": ["mvn test"], "onFailure": "ABORT" }
+    { "name": "build", "commands": ["mvn test"], "onFailure": "CONTINUE" }
   ],
   "artifacts": { "files": ["target/*.jar"], "discardPaths": true },
   "reports": [],
-  "docker": { "required": false }
+  "docker": { "required": false },
+  "image": ".../runner:latest",
+  "cpu": 4096,
+  "memoryMiB": 8192,
+  "architecture": "x86_64",
+  "logGroupName": "/scaleout-codebuild/runner",
+  "storagePrefix": "runs"
 }
 ```
 
@@ -386,11 +410,12 @@ CheckJob (Lambda) ---- terminal SUCCEEDED ---> CollectResult -> Succeed
   report keys. The backend state is a fallback for worker crashes.
 - The wait interval is 15 seconds with bounded backoff. Polling is performed by a small number of
   Lambda invocations, not by Step Functions history events.
-- A `Catch` on the whole job path invokes `CancelJob` and then fails the execution. `StopExecution`
-  is never treated as proof that the backend work stopped; the run remains `CANCELLING` until the
-  backend confirms termination.
-- The state machine has `TimeoutSeconds = plan.timeoutMinutes * 60 + cleanupGrace`. A separate
-  EventBridge-scheduled reaper terminates jobs whose control-plane path died.
+- A `Catch` on the whole job path invokes `CancelJob` and then fails the execution unless the
+  worker had already reached `SUCCEEDED`. `StopExecution` is never treated as proof that the
+  backend work stopped; the run remains `CANCELLING` until the backend confirms termination.
+- The state machine has a fixed 24-hour upper bound. The per-run timeout is enforced by the worker
+  and the reaper: the worker's phase budget starts when the worker starts (so source setup counts
+  against it), and the backend is allowed a cleanup grace period before it is terminated.
 
 The 25,000-event history limit is protected by keeping command and poll loops out of Step Functions.
 If a future multi-job phase creates more than a few thousand transitions, the orchestrator must move
@@ -403,7 +428,9 @@ job scheduling into the control plane or use child executions rather than adding
 - One task per job, one essential container, `awsvpc`, public IP only when required for image/API
   access, no inbound security-group rules.
 - The task definition is selected by the runner's image/CPU/memory configuration, not by a
-  caller-supplied task definition ARN.
+  caller-supplied task definition ARN. The runner registers and reuses revisions keyed by a
+  configuration hash tag; a deployment-provided task definition is the fallback when no runner
+  image is configured.
 - `RunTask` uses the configured cluster, subnets, security groups, execution role, task role,
   capacity provider strategy, and log configuration.
 - The worker writes status to S3 and logs to CloudWatch. `StopTask` is used for cancellation.
@@ -476,10 +503,10 @@ access, and TLS-only access. Data is namespaced as:
 ```text
 runs/<runId>/plan.json
 runs/<runId>/source.zip
-runs/<runId>/workspace/<jobId>/...
-runs/<runId>/status/<jobId>.json
-runs/<runId>/artifacts/<artifactIdentifier>/...
-runs/<runId>/reports/<reportGroup>/...
+runs/<prefix>/<runId>/workspace/<jobId>/...
+runs/<prefix>/<runId>/status/<jobId>.json
+runs/<prefix>/<runId>/artifacts/<artifactIdentifier>/...
+runs/<prefix>/<runId>/reports/<reportGroup>/...
 ```
 
 There is no shared workspace between jobs in phase 1. A future multi-job phase may add explicit
@@ -490,14 +517,18 @@ artifact dependencies, but it must not make one job's mutable filesystem another
 - The control plane never accepts a caller-supplied cluster, task definition, role, bucket, image,
   MicroVM image, or state-machine ARN. Those are deployment configuration.
 - Callers provide source and buildspec content. They do not select IAM roles or network placement.
-- The Fargate task role can read only the run's source/plan/workspace prefixes, write only its status,
-  artifact, report, and log destinations, and read only configured secret references. It cannot
-  start other jobs or mutate the runner infrastructure.
+- The Fargate task role can read and write objects in the runner bucket but cannot list the bucket,
+  mutate run records, or delete objects. Run prefixes are a naming convention, not a tenant
+  boundary: a deployment must be dedicated to one trust level, and untrusted fork code must never
+  share it with release jobs.
 - The MicroVM execution role has the same data-plane restrictions plus ECR push permissions only for
   repositories explicitly allowed by runner configuration. It cannot push to arbitrary registries
   through runner credentials.
-- Secret values are never written to plans, run records, environment records, or logs. GitHub Check
-  output contains the run ID, phase summary, and log URL, not environment dumps.
+- Secret references are denied unless the operator lists them in `runner.json` under
+  `security.allowedSecretArns` or `security.allowedSsmParameterArns` and grants the matching IAM
+  permissions. Secret values are resolved in the worker, never written to plans, run records, or
+  MicroVM payloads, and are masked best-effort in logs/status. GitHub Check output contains the run
+  ID, phase summary, and log URL, not environment dumps.
 - Untrusted fork code must not run with the same credentials as trusted release jobs. Phase 1 uses
   separate runner deployments/roles for those trust levels and rejects fork-triggered runs in the
   trusted deployment.
@@ -642,3 +673,22 @@ The implementation is not complete until all of the following are demonstrated:
   absolute expiry, reaper, and cancellation tests.
 - **False transparency:** The runner may look compatible until a project uses an unsupported
   feature. Mitigation: fail before launch and make the compatibility matrix part of the CLI output.
+## 18. Implementation notes
+
+The initial implementation is in
+[#113](https://github.com/plasticity-of-cloud/scaleout-build/pull/113). It covers milestones 1 and
+2 and the code paths for milestone 3. The Fargate path, parser/compiler, CLI, worker, artifact and
+report handling, Step Functions orchestration, reaper, and CDK stack are implemented and compile
+together.
+
+The following are explicitly **not yet verified** and must not be read as production-ready:
+
+- The Docker-builder MicroVM image has not been built and exercised against a real MicroVM, so
+  `dockerd` startup, nested networking, ECR push, and digest reporting remain integration risks.
+- A differential test suite against CodeBuild itself has not been run.
+- The worker role's bucket-wide object access is a trust-domain boundary, not a per-run isolation
+  mechanism. A multi-tenant deployment needs per-run credential scoping or separate accounts.
+- The GitHub adapter is CLI-driven; webhook ingestion is not implemented.
+
+The first production gate is therefore a single-account, single-trust-domain pilot with a real
+CodeBuild project, not a claim of transparent compatibility for arbitrary projects.

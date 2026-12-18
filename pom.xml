@@ -84,6 +84,8 @@
         <module>scaleout-build-mcp</module>
         <module>scaleout-build-maven-plugin</module>
         <module>scaleout-build-agent</module>
+        <module>scaleout-build-codebuild-runner</module>
+        <module>scaleout-build-codebuild-infra</module>
     </modules>
 
     <properties>

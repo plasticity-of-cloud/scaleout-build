@@ -46,6 +46,8 @@ complete in five to nine minutes each, running concurrently.
 | Component | Role |
 |---|---|
 | `scaleout-build-maven-plugin` | The plugin. Runs on a developer machine or CI, bound to the `package` phase |
+| `scaleout-build-codebuild-runner` | CodeBuild-compatible buildspec compiler, worker, and job runtime for Fargate/Lambda MicroVM execution |
+| `scaleout-build-codebuild-infra` | Independent CDK stack for the CodeBuild-compatible runner |
 | `scaleout-build-control-plane` | Quarkus service on Lambda behind a Function URL. Holds the ECS/S3/CloudWatch permissions so developers need none |
 | `scaleout-build-agent` | Container that runs one matrix cell and exits. Carries the Mandrel toolchain |
 | `scaleout-build-control-plane-api` | Wire contract: JAX-RS interfaces, DTOs, SigV4 client filter |

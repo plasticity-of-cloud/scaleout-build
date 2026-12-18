@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+  -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.codriverlabs</groupId>
+        <artifactId>scaleout-build-parent</artifactId>
+        <version>1.0.1</version>
+    </parent>
+
+    <artifactId>scaleout-build-codebuild-infra</artifactId>
+    <packaging>jar</packaging>
+
+    <name>Scaleout Build (CodeBuild-compatible runner infrastructure)</name>
+    <description>
+        AWS CDK app provisioning the CodeBuild-compatible runner: its private data plane (S3,
+        DynamoDB, ECS Fargate), the runner Lambda, the EventBridge reaper schedule, and the
+        Standard Step Functions state machine. Deployed independently of the native-build
+        control plane; no table, bucket, role, log group, cluster or state machine is shared.
+    </description>
+
+    <properties>
+        <!-- Same CDK versions as scaleout-build-control-plane-infra, which is the verified
+             deployment toolchain for this repository. -->
+        <aws-cdk-lib.version>2.278.0</aws-cdk-lib.version>
+        <constructs.version>10.8.1</constructs.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>software.amazon.awscdk</groupId>
+            <artifactId>aws-cdk-lib</artifactId>
+            <version>${aws-cdk-lib.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>software.constructs</groupId>
+            <artifactId>constructs</artifactId>
+            <version>${constructs.version}</version>
+        </dependency>
+        <!--
+          The ASL renderer is part of the runner module, not this module: the stack only supplies
+          the Lambda ARNs and serializes what the runner renders. This is a compile-time
+          dependency so a renderer API change fails here instead of at deploy time.
+        -->
+        <dependency>
+            <groupId>ai.codriverlabs</groupId>
+            <artifactId>scaleout-build-codebuild-runner</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>scaleout-build-codebuild-infra</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.7.0</version>
+                <configuration>
+                    <mainClass>
+                        ai.codriverlabs.scaleoutbuild.codebuild.infra.CodeBuildRunnerInfraApp
+                    </mainClass>
+                    <classpathScope>compile</classpathScope>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

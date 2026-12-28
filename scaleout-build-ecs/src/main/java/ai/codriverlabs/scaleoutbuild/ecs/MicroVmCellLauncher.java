@@ -4,7 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.ecs;
 
 import ai.codriverlabs.scaleoutbuild.build.Architecture;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

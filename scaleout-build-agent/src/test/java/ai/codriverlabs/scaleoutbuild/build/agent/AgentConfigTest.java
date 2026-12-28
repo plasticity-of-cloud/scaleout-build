@@ -141,7 +141,7 @@ class AgentConfigTest {
     void fromHookPayload_readsTheSameKeysAsFromMap() throws Exception {
         // The payload is a flat JSON object of the same SCALEOUT_BUILD_* keys AgentEnvironment.
         // Builder#toMap() produces on the control-plane side -- see fromHookPayload's own javadoc.
-        byte[] payload = new com.fasterxml.jackson.databind.ObjectMapper()
+        byte[] payload = new tools.jackson.databind.ObjectMapper()
                 .writeValueAsBytes(MINIMAL_REQUIRED);
 
         AgentConfig config = AgentConfig.fromHookPayload(payload);

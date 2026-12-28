@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 
 import ai.codriverlabs.scaleoutbuild.build.Architecture;
 import ai.codriverlabs.scaleoutbuild.build.BuildKind;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -166,7 +166,7 @@ class MicroVmCellLauncherTest {
         // runHookPayload is a plain String (confirmed via javap -- see this class's own javadoc),
         // and its content is the same agentEnvironment map CellLaunchRequest already carries.
         Map<String, String> payload = mapper.readValue(req.runHookPayload(),
-                new com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {
+                new tools.jackson.core.type.TypeReference<Map<String, String>>() {
                 });
         assertThat(payload).containsEntry("SCALEOUT_BUILD_ID", "01J8ZQ")
                 .containsEntry("SCALEOUT_BUILD_ARCH", "ARM64");

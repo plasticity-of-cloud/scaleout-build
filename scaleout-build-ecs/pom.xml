@@ -62,7 +62,7 @@
           Version comes from the jackson-bom already managed in the parent POM; no separate pin.
         -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 

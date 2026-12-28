@@ -3,7 +3,7 @@
  */
 package ai.codriverlabs.scaleoutbuild.ecs;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,7 +67,7 @@ public final class LambdaEventFunctionCellLauncher implements CellLauncher {
                     request.stagingRelativePath());
         } catch (CellLaunchException e) {
             throw e;
-        } catch (SdkException | com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (SdkException | tools.jackson.core.JacksonException e) {
             throw new CellLaunchException("asynchronous Lambda invoke failed: " + e.getMessage(), e);
         }
     }

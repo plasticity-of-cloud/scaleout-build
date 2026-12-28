@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.BuildSpec;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.CreateBuildRequest;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.InputDescriptor;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.ws.rs.client.ClientRequestContext;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import jakarta.ws.rs.core.MultivaluedMap;

@@ -4,7 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.controlplane.store;
 
 import ai.codriverlabs.scaleoutbuild.controlplane.api.BuildState;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

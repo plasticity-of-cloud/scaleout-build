@@ -82,8 +82,8 @@ public final class AgentConfig {
     private static final Path DEFAULT_TEMP_DIR = Paths.get("/tmp");
     private static final List<String> DEFAULT_NATIVE_IMAGE_COMMAND = List.of("native-image");
     private static final String DEFAULT_ARG_FILE_NAME = "native-image.args";
-    private static final com.fasterxml.jackson.databind.ObjectMapper HOOK_PAYLOAD_MAPPER =
-            new com.fasterxml.jackson.databind.ObjectMapper();
+    private static final tools.jackson.databind.ObjectMapper HOOK_PAYLOAD_MAPPER =
+            new tools.jackson.databind.ObjectMapper();
 
     private final Path mountRoot;
     private final String s3Bucket;
@@ -145,9 +145,9 @@ public final class AgentConfig {
         Map<String, String> environment;
         try {
             environment = HOOK_PAYLOAD_MAPPER.readValue(payloadJson,
-                    new com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {
+                    new tools.jackson.core.type.TypeReference<Map<String, String>>() {
                     });
-        } catch (java.io.IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalArgumentException(
                     "runHookPayload is not a flat JSON object of strings: " + e.getMessage(), e);
         }

@@ -34,7 +34,6 @@
         <dependency>
             <groupId>info.picocli</groupId>
             <artifactId>picocli</artifactId>
-            <version>4.7.7</version>
         </dependency>
         <!--
           picocli-codegen: annotation processor that generates GraalVM reflection config.
@@ -43,17 +42,16 @@
         <dependency>
             <groupId>info.picocli</groupId>
             <artifactId>picocli-codegen</artifactId>
-            <version>4.7.7</version>
             <scope>provided</scope>
         </dependency>
 
+        <!--
+          Jackson 3: java.time support is built into jackson-databind, so there is no
+          separate jackson-datatype-jsr310 dependency.
+        -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
         <!-- Suppress SLF4J "no providers found" warning in the fat jar -->
@@ -95,7 +93,6 @@
                         <path>
                             <groupId>info.picocli</groupId>
                             <artifactId>picocli-codegen</artifactId>
-                            <version>4.7.7</version>
                         </path>
                     </annotationProcessorPaths>
                     <compilerArgs>
@@ -107,7 +104,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.2</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -210,7 +206,6 @@
                     <plugin>
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
-                        <version>1.1.20</version>
                         <extensions>true</extensions>
                         <executions>
                             <execution>

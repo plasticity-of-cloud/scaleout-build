@@ -6,8 +6,8 @@ package ai.codriverlabs.scaleoutbuild.build.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.codriverlabs.scaleoutbuild.build.Architecture;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;

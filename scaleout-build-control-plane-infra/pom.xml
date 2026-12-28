@@ -23,22 +23,14 @@
         RETAIN.
     </description>
 
-    <properties>
-        <!-- 2.278.0 is the latest stable CDK release verified against Maven Central. -->
-        <aws-cdk-lib.version>2.278.0</aws-cdk-lib.version>
-        <constructs.version>10.8.1</constructs.version>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>software.amazon.awscdk</groupId>
             <artifactId>aws-cdk-lib</artifactId>
-            <version>${aws-cdk-lib.version}</version>
         </dependency>
         <dependency>
             <groupId>software.constructs</groupId>
             <artifactId>constructs</artifactId>
-            <version>${constructs.version}</version>
         </dependency>
 
         <dependency>
@@ -59,7 +51,6 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <version>3.8.0</version>
                 <configuration>
                     <mainClass>
                         ai.codriverlabs.scaleoutbuild.controlplane.infra.ControlPlaneInfraApp

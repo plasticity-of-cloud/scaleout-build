@@ -77,8 +77,17 @@
             <optional>true</optional>
         </dependency>
 
+        <!--
+          Compile scope, NOT test.
+          UploadTarget.expiresAt and the BuildStatus timestamps are java.time.Instant. Jackson 3
+          builds java.time support into jackson-databind itself (the old jackson-datatype-jsr310
+          module is embedded), so this dependency carries the capability. It used to be a separate
+          test-scoped module, which meant WireContractSerializationTest round-tripped Instant while
+          shipped consumers lacked it and the first real build failed at createBuild on
+          UploadTarget.expiresAt.
+        -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <optional>true</optional>
         </dependency>
@@ -97,21 +106,6 @@
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
             <scope>test</scope>
-        </dependency>
-        <!--
-          Compile scope, NOT test.
-          UploadTarget.expiresAt and the BuildStatus timestamps are java.time.Instant, which
-          jackson-databind cannot handle on its own. This was previously test-scoped, which meant
-          WireContractSerializationTest round-tripped Instant successfully while every shipped consumer
-          lacked the module. findAndRegisterModules() made that invisible: it is a ServiceLoader scan, so
-          with the jar absent it silently registers nothing and the mapper looks correctly configured
-          until an Instant actually crosses the wire. The first real build failed at createBuild on
-          UploadTarget.expiresAt.
-          This module owns the DTOs that carry Instant, so it is the right place to carry the capability.
-        -->
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
     </dependencies>
 </project>

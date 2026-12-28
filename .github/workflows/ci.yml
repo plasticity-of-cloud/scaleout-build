@@ -109,6 +109,30 @@ jobs:
       - name: Assert the template in both deployment modes
         run: ./scripts/verify-synth.sh
 
+  verify-docker-microvm-synth:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install CDK CLI
+        run: npm install -g aws-cdk@2
+
+      # This stack is deliberately separate from the native-build control plane. Synth both proves
+      # that its Lambda asset is present and checks that it exposes only an IAM-invoked session
+      # function, never a public Docker endpoint.
+      - name: Assert the Docker MicroVM session template
+        run: ./scripts/verify-docker-microvm-synth.sh
+
   # ── build-native-function ──────────────────────────────────────────────────────────────────────
   # Compiles the control-plane Lambda as a GraalVM native binary, on arm64.
   #

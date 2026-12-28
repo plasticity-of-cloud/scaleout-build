@@ -58,6 +58,16 @@
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>regions</artifactId>
         </dependency>
+        <!-- Docker sessions invoke a dedicated IAM-authorized Lambda, not the Function URL. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>lambda</artifactId>
+        </dependency>
+        <!-- Small, connection-pool-free SDK transport for the short-lived session client. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+        </dependency>
         <!--
           Jackson 3: java.time support is built into jackson-databind, so there is no separate
           jackson-datatype-jsr310 dependency.

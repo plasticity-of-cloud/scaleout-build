@@ -139,7 +139,7 @@
             4.0.0-beta-1, which is deliberately not used: the steering rejects pre-release
             identifiers, so this pins the newest plain x.y.z.
         -->
-        <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+        <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <!--
             maven-gpg-plugin 3.2.8 and central-publishing-maven-plugin 0.12.0: both resolved
@@ -158,7 +158,7 @@
         <native-maven-plugin.version>1.1.21</native-maven-plugin.version>
         <!-- Lambda Event Function worker runtime dependencies, resolved against Central before pinning. -->
         <aws-lambda-java-core.version>1.4.1</aws-lambda-java-core.version>
-        <aws-lambda-java-runtime-interface-client.version>2.12.2</aws-lambda-java-runtime-interface-client.version>
+        <aws-lambda-java-runtime-interface-client.version>2.13.0</aws-lambda-java-runtime-interface-client.version>
     </properties>
 
     <dependencyManagement>

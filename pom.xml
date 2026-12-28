@@ -103,15 +103,6 @@
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
-        <!--
-            Quarkus 4.x ships Jackson 3 (tools.jackson); the BOM is imported below. The pin is
-            deliberately the version Quarkus 4.0.2.1 itself manages (3.1.9), not the newest
-            Jackson 3.x on Central: Quarkus's native-image substitutions alias
-            OptionalHandlerFactory.CLASS_DOM_DOCUMENT, which exists in 3.1.9 and was removed in
-            later 3.x releases, so a newer pin fails the native build with "could not find target
-            field". Re-check this when Quarkus upgrades its managed Jackson version.
-        -->
-        <jackson.version>3.1.9</jackson.version>
         <awssdk.version>2.61.7</awssdk.version>
         <!-- Jakarta REST 4.0 is the latest published (4.0.1/4.1.0 do not exist on Central). -->
         <jakarta-ws-rs.version>4.0.0</jakarta-ws-rs.version>
@@ -184,18 +175,15 @@
             </dependency>
 
             <!--
-                BOM imports are ordered: the first declaration wins for any artifact managed by
-                more than one BOM. jackson-bom is deliberately first so the single
-                ${jackson.version} pin above governs every tools.jackson artifact in the
-                reactor, including the Jackson 3 runtime Quarkus 4 pulls in.
+                Jackson is deliberately NOT pinned separately: quarkus-bom manages it for the
+                whole reactor, and its version is the one Quarkus's native-image substitutions
+                are built against. Quarkus 4.0.2.1 manages Jackson 3.1.9; newer 3.x releases
+                removed OptionalHandlerFactory.CLASS_DOM_DOCUMENT, which those substitutions
+                alias, so overriding the version fails the native build with "could not find
+                target field". If a Jackson security patch is ever needed ahead of a Quarkus
+                release, add an explicit jackson-bom import here, verify the native build, and
+                remove it again once Quarkus catches up.
             -->
-            <dependency>
-                <groupId>tools.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>${jackson.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
             <dependency>
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>${quarkus.platform.artifact-id}</artifactId>

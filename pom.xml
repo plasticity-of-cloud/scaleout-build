@@ -87,19 +87,43 @@
     </modules>
 
     <properties>
-        <maven.compiler.release>17</maven.compiler.release>
+        <!--
+            Quarkus 4 requires Java 21 as its minimum (Java 25 recommended), so the whole reactor
+            now compiles for 21. The build JDK is 25 (see CI); nothing here needs to stay on 17.
+        -->
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <!-- Runtime dependencies -->
-        <awssdk.version>2.59.16</awssdk.version>
-        <jackson.version>2.23.0</jackson.version>
+        <!--
+            Runtime dependency versions: the single source of truth for the reactor.
+            Every pin below was resolved against Maven Central before use (see
+            .kiro/steering/tech.md), not copied from a previous POM or a design doc.
+        -->
+        <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
+        <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
+        <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
+        <!-- Quarkus 4.x ships Jackson 3 (tools.jackson); the BOM is imported below. -->
+        <jackson.version>3.3.1</jackson.version>
+        <awssdk.version>2.61.7</awssdk.version>
         <!-- Jakarta REST 4.0 is the latest published (4.0.1/4.1.0 do not exist on Central). -->
         <jakarta-ws-rs.version>4.0.0</jakarta-ws-rs.version>
         <slf4j.version>2.0.20</slf4j.version>
+        <picocli.version>4.7.7</picocli.version>
+        <graalvm.sdk.version>25.6.5.1</graalvm.sdk.version>
+        <!--
+            quarkus-mcp-server-stdio 2.x targets Quarkus 3 and references
+            io.quarkus.jackson.ObjectMapperCustomizer, which Quarkus 4 removed. 3.0.0.Beta1 is
+            the first release built against Quarkus 4 (it targets 4.0.1), so the beta is a
+            deliberate exception to the "no pre-releases" steering rule, required by the
+            Quarkus 4 bump. Re-pin to the 3.0.0 stable release once it is published.
+        -->
+        <quarkus-mcp-server-stdio.version>3.0.0.Beta1</quarkus-mcp-server-stdio.version>
+        <aws-cdk-lib.version>2.279.0</aws-cdk-lib.version>
+        <constructs.version>10.8.1</constructs.version>
 
         <!-- Maven API (provided scope: supplied by the running Maven instance) -->
-        <maven.version>3.10.2</maven.version>
+        <maven.version>3.10.3</maven.version>
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
 
         <!-- Test dependencies -->
@@ -120,16 +144,20 @@
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <!--
-            maven-gpg-plugin 3.2.8 and central-publishing-maven-plugin 0.11.0: both resolved
+            maven-gpg-plugin 3.2.8 and central-publishing-maven-plugin 0.12.0: both resolved
             against Central (never recalled) before pinning, per .kiro/steering/tech.md.
         -->
         <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <maven-plugin-plugin.version>3.16.0</maven-plugin-plugin.version>
         <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
-        <jib-maven-plugin.version>3.5.3</jib-maven-plugin.version>
+        <maven-assembly-plugin.version>3.8.0</maven-assembly-plugin.version>
+        <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <jib-maven-plugin.version>3.5.4</jib-maven-plugin.version>
+        <native-maven-plugin.version>1.1.21</native-maven-plugin.version>
         <!-- Lambda Event Function worker runtime dependencies, resolved against Central before pinning. -->
         <aws-lambda-java-core.version>1.4.1</aws-lambda-java-core.version>
         <aws-lambda-java-runtime-interface-client.version>2.12.2</aws-lambda-java-runtime-interface-client.version>
@@ -148,17 +176,37 @@
                 <version>${project.version}</version>
             </dependency>
 
+            <!--
+                BOM imports are ordered: the first declaration wins for any artifact managed by
+                more than one BOM. jackson-bom is deliberately first so the single
+                ${jackson.version} pin above governs every tools.jackson artifact in the
+                reactor, including the Jackson 3 runtime Quarkus 4 pulls in.
+            -->
             <dependency>
-                <groupId>software.amazon.awssdk</groupId>
-                <artifactId>bom</artifactId>
-                <version>${awssdk.version}</version>
+                <groupId>tools.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>com.fasterxml.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>${jackson.version}</version>
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>${quarkus.platform.artifact-id}</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>${quarkus.platform.group-id}</groupId>
+                <artifactId>quarkus-amazon-services-bom</artifactId>
+                <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -168,6 +216,37 @@
                 <version>${junit.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>io.quarkiverse.mcp</groupId>
+                <artifactId>quarkus-mcp-server-stdio</artifactId>
+                <version>${quarkus-mcp-server-stdio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awscdk</groupId>
+                <artifactId>aws-cdk-lib</artifactId>
+                <version>${aws-cdk-lib.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.constructs</groupId>
+                <artifactId>constructs</artifactId>
+                <version>${constructs.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>info.picocli</groupId>
+                <artifactId>picocli</artifactId>
+                <version>${picocli.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>info.picocli</groupId>
+                <artifactId>picocli-codegen</artifactId>
+                <version>${picocli.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.graalvm.sdk</groupId>
+                <artifactId>nativeimage</artifactId>
+                <version>${graalvm.sdk.version}</version>
             </dependency>
 
             <dependency>
@@ -252,7 +331,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.16</version>
+                <version>${jacoco-maven-plugin.version}</version>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>
@@ -302,6 +381,36 @@
 
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <groupId>io.quarkus.platform</groupId>
+                    <artifactId>quarkus-maven-plugin</artifactId>
+                    <version>${quarkus.platform.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.graalvm.buildtools</groupId>
+                    <artifactId>native-maven-plugin</artifactId>
+                    <version>${native-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>com.google.cloud.tools</groupId>
+                    <artifactId>jib-maven-plugin</artifactId>
+                    <version>${jib-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${maven-assembly-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>exec-maven-plugin</artifactId>
+                    <version>${exec-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco-maven-plugin.version}</version>
+                </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>

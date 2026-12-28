@@ -5,9 +5,10 @@ package ai.codriverlabs.scaleoutbuild.cli.command;
 
 import ai.codriverlabs.scaleoutbuild.controlplane.api.BuildStatus;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClientException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
@@ -100,15 +101,15 @@ public final class BuildsCommand implements Callable<Integer> {
     // ── shared utility ───────────────────────────────────────────────────────────────────────
 
     /*
-     * Configured identically to the client's internal mapper (JavaTimeModule, lenient
-     * deserialization isn't needed here since we only ever serialize, not parse). Kept as its own
-     * instance rather than exposing the client's internal mapper: pretty-printing is a CLI display
-     * concern, not something the client should have an opinion about.
+     * Configured identically to the client's internal mapper (ISO-8601 dates, no lenient
+     * deserialization needed since we only ever serialize, not parse). Kept as its own instance
+     * rather than exposing the client's internal mapper: pretty-printing is a CLI display concern,
+     * not something the client should have an opinion about.
      */
-    private static final ObjectMapper PRETTY = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .enable(SerializationFeature.INDENT_OUTPUT);
+    private static final ObjectMapper PRETTY = JsonMapper.builder()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .build();
 
     static String prettyOrRaw(Object dto) {
         try {

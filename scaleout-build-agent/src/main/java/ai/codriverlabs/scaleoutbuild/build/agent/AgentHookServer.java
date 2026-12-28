@@ -4,7 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.build.agent;
 
 import ai.codriverlabs.scaleoutbuild.build.StagingLayout;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -195,7 +195,7 @@ public final class AgentHookServer {
             }
             return envelope.runHookPayload()
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalArgumentException(
                     "/run request body is not the expected {microvmId, runHookPayload} envelope: "
                             + e.getMessage(), e);

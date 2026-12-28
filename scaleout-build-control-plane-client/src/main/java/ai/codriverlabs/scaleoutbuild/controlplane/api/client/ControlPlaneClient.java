@@ -10,11 +10,13 @@ import ai.codriverlabs.scaleoutbuild.controlplane.api.CreateBuildRequest;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.CreateBuildResponse;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.ErrorResponse;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.LogEvent;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -55,20 +57,15 @@ public final class ControlPlaneClient {
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
     /*
-     * JavaTimeModule is registered explicitly rather than via findAndRegisterModules().
-     *
-     * findAndRegisterModules() is a ServiceLoader scan: with jackson-datatype-jsr310 absent from a
-     * consumer's runtime classpath it silently finds nothing and the mapper looks fine, then fails
-     * the first time an Instant crosses the wire -- which is what happened on the first real build
-     * through this client's predecessor, at createBuild, on UploadTarget.expiresAt. An explicit
-     * registration cannot compile without the dependency present, which is also why this module
-     * declares jackson-datatype-jsr310 at compile scope rather than leaving it to a transitive, and
-     * possibly absent, dependency.
+     * Jackson 3 builds java.time support into jackson-databind, so no module registration is
+     * needed. The explicit mapper configuration is kept because two defaults matter on the wire:
+     * Instants must be ISO-8601 strings (not numeric timestamps), and responses from a newer
+     * control plane may carry fields this client does not know about yet.
      */
-    private final ObjectMapper mapper = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private final ObjectMapper mapper = JsonMapper.builder()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
     private final SigV4Signer signer;
     private final URI endpoint;
     private final Region region;
@@ -320,7 +317,7 @@ public final class ControlPlaneClient {
         byte[] responseBody = sendRaw(method, path, body, expectedStatus);
         try {
             return mapper.readValue(responseBody, responseType);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ControlPlaneClientException("failed to parse response for " + method + " "
                     + path + ": " + e.getMessage(), 0, e);
         }
@@ -331,7 +328,7 @@ public final class ControlPlaneClient {
         byte[] responseBody = sendRaw(method, path, body, expectedStatus);
         try {
             return mapper.readValue(responseBody, responseType);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ControlPlaneClientException("failed to parse response for " + method + " "
                     + path + ": " + e.getMessage(), 0, e);
         }
@@ -343,7 +340,7 @@ public final class ControlPlaneClient {
         byte[] payload;
         try {
             payload = body == null ? new byte[0] : mapper.writeValueAsBytes(body);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ControlPlaneClientException("failed to serialize request body for " + method
                     + " " + path + ": " + e.getMessage(), 0, e);
         }

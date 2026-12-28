@@ -54,7 +54,7 @@
           every other Jackson consumer in this reactor use; no separate version pin here.
         -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
@@ -153,7 +153,6 @@
                     <plugin>
                         <groupId>com.google.cloud.tools</groupId>
                         <artifactId>jib-maven-plugin</artifactId>
-                        <version>${jib-maven-plugin.version}</version>
                         <configuration>
                             <from>
                                 <image>quay.io/quarkus/ubi9-quarkus-mandrel-builder-image:jdk-25</image>

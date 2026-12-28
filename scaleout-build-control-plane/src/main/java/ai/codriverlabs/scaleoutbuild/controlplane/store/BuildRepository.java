@@ -4,8 +4,8 @@
 package ai.codriverlabs.scaleoutbuild.controlplane.store;
 
 import ai.codriverlabs.scaleoutbuild.controlplane.config.ControlPlaneConfig;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Instant;
@@ -34,7 +34,7 @@ public class BuildRepository {
         this.config = config;
         // Unknown properties must be tolerated: items written by an older version of the service are
         // never rewritten, so a field removed later would otherwise make old builds unreadable.
-        this.mapper = mapper.copy().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.mapper = mapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     }
 
     public void put(BuildRecord record) {

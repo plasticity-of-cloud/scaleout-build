@@ -4,7 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.controlplane.auth;
 
 import ai.codriverlabs.scaleoutbuild.controlplane.api.ErrorResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.Priority;
 import ai.codriverlabs.scaleoutbuild.controlplane.config.ControlPlaneConfig;
 import jakarta.enterprise.inject.Instance;

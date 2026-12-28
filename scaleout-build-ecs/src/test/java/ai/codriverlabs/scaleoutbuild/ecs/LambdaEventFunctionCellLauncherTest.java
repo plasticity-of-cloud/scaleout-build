@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import ai.codriverlabs.scaleoutbuild.build.Architecture;
 import ai.codriverlabs.scaleoutbuild.build.BuildKind;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +59,7 @@ class LambdaEventFunctionCellLauncherTest {
         assertThat(invoke.functionName()).isEqualTo(ARM_FUNCTION);
         assertThat(invoke.invocationType()).isEqualTo(InvocationType.EVENT);
         Map<String, String> event = new ObjectMapper().readValue(invoke.payload().asByteArray(),
-                new com.fasterxml.jackson.core.type.TypeReference<>() { });
+                new tools.jackson.core.type.TypeReference<>() { });
         assertThat(event).containsEntry("SCALEOUT_BUILD_ID", "example");
         assertThat(handle).isEqualTo(new CellHandle.LambdaEventFunctionHandle(ARM_FUNCTION, null, STAGING_PATH));
     }

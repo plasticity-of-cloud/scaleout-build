@@ -26,10 +26,6 @@
         fail-closed auth filter. Exempting the path would expose it through the public Function URL.
     </description>
 
-    <properties>
-        <aws-lambda-java-core.version>1.4.1</aws-lambda-java-core.version>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>com.amazonaws</groupId>

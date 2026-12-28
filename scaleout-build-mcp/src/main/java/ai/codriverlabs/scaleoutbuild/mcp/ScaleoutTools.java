@@ -5,9 +5,10 @@ package ai.codriverlabs.scaleoutbuild.mcp;
 
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClient;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClientException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolResponse;
@@ -56,10 +57,10 @@ public class ScaleoutTools {
      * than exposing the client's internal mapper: pretty-printing a typed DTO for the MCP tool's
      * text response is a display concern, not something the client should have an opinion about.
      */
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .enable(SerializationFeature.INDENT_OUTPUT);
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .build();
 
     // ── Build lifecycle ──────────────────────────────────────────────────────────────────────
 

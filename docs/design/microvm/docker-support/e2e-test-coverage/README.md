@@ -67,7 +67,7 @@ AWS region with the exact image and stack artifacts intended for deployment:
 ### AWS resources
 
 Deploy `ScaleoutBuildDockerMicroVm` as documented in
-[`docs/user-guides/docker-microvm-sessions.md`](../../../user-guides/docker-microvm-sessions.md).
+[`docs/user-guides/docker-microvm-sessions.md`](../../../../user-guides/docker-microvm-sessions.md).
 The deployment is intentionally two-step:
 
 1. Deploy without `dockerMicrovmImageArn`/`dockerMicrovmImageVersion`. Record:
@@ -100,7 +100,7 @@ Create distinct identities or permission sets. Record their ARNs in the test evi
 | ECR-push test caller | Session invocation plus temporary ECR login/push rights to the dedicated test repository | Any production or unlisted ECR repository |
 | Docker MicroVM execution role | Supplied by the stack | S3, DynamoDB, ECS, Secrets Manager, control-plane, and non-allowlisted ECR repository access |
 
-Start from [`docs/iam/docker-microvm-session-invoke-policy.json`](../../../iam/docker-microvm-session-invoke-policy.json)
+Start from [`docs/iam/docker-microvm-session-invoke-policy.json`](../../../../iam/docker-microvm-session-invoke-policy.json)
 for the caller policy. Replace the placeholder with the exact session function ARN.
 
 ### Client host requirements

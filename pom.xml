@@ -132,7 +132,7 @@
         <jib-maven-plugin.version>3.5.3</jib-maven-plugin.version>
         <!-- Lambda Event Function worker runtime dependencies, resolved against Central before pinning. -->
         <aws-lambda-java-core.version>1.4.1</aws-lambda-java-core.version>
-        <aws-lambda-java-runtime-interface-client.version>2.12.2</aws-lambda-java-runtime-interface-client.version>
+        <aws-lambda-java-runtime-interface-client.version>2.13.0</aws-lambda-java-runtime-interface-client.version>
     </properties>
 
     <dependencyManagement>

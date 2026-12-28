@@ -103,8 +103,15 @@
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.version>4.0.2.1</quarkus.platform.version>
-        <!-- Quarkus 4.x ships Jackson 3 (tools.jackson); the BOM is imported below. -->
-        <jackson.version>3.3.1</jackson.version>
+        <!--
+            Quarkus 4.x ships Jackson 3 (tools.jackson); the BOM is imported below. The pin is
+            deliberately the version Quarkus 4.0.2.1 itself manages (3.1.9), not the newest
+            Jackson 3.x on Central: Quarkus's native-image substitutions alias
+            OptionalHandlerFactory.CLASS_DOM_DOCUMENT, which exists in 3.1.9 and was removed in
+            later 3.x releases, so a newer pin fails the native build with "could not find target
+            field". Re-check this when Quarkus upgrades its managed Jackson version.
+        -->
+        <jackson.version>3.1.9</jackson.version>
         <awssdk.version>2.61.7</awssdk.version>
         <!-- Jakarta REST 4.0 is the latest published (4.0.1/4.1.0 do not exist on Central). -->
         <jakarta-ws-rs.version>4.0.0</jakarta-ws-rs.version>

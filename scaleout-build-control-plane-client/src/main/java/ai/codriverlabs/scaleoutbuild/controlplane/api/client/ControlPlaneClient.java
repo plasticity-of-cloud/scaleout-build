@@ -65,6 +65,8 @@ public final class ControlPlaneClient {
     private final ObjectMapper mapper = JsonMapper.builder()
             .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            // Jackson 3 turns this on by default; Jackson 2 left a missing primitive at 0.
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
             .build();
     private final SigV4Signer signer;
     private final URI endpoint;

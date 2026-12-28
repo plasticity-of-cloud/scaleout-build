@@ -34,7 +34,10 @@ public class BuildRepository {
         this.config = config;
         // Unknown properties must be tolerated: items written by an older version of the service are
         // never rewritten, so a field removed later would otherwise make old builds unreadable.
-        this.mapper = mapper.rebuild().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        this.mapper = mapper.rebuild()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .build();
     }
 
     public void put(BuildRecord record) {

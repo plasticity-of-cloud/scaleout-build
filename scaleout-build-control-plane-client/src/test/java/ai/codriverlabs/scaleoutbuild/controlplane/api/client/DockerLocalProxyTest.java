@@ -5,50 +5,74 @@ package ai.codriverlabs.scaleoutbuild.controlplane.api.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicReference;
+import org.java_websocket.WebSocket;
+import org.java_websocket.handshake.ClientHandshake;
+import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
 class DockerLocalProxyTest {
 
     @Test
-    void relaysDockerHttpAndAddsOnlyTheMicrovmAuthenticationHeaders() throws Exception {
-        AtomicReference<String> token = new AtomicReference<>();
-        AtomicReference<String> port = new AtomicReference<>();
-        HttpServer upstream = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        upstream.createContext("/_ping", exchange -> {
-            token.set(exchange.getRequestHeaders().getFirst("X-aws-proxy-auth"));
-            port.set(exchange.getRequestHeaders().getFirst("X-aws-proxy-port"));
-            byte[] body = "OK".getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        upstream.start();
+    void tunnelsRawDockerBytesOverWebSocket() throws Exception {
+        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+            @Override
+            public void onOpen(WebSocket webSocket, ClientHandshake handshake) {
+                // No-op.
+            }
+
+            @Override
+            public void onClose(WebSocket webSocket, int code, String reason, boolean remote) {
+                // No-op.
+            }
+
+            @Override
+            public void onMessage(WebSocket webSocket, String message) {
+                webSocket.send(message);
+            }
+
+            @Override
+            public void onMessage(WebSocket webSocket, ByteBuffer message) {
+                byte[] bytes = new byte[message.remaining()];
+                message.get(bytes);
+                webSocket.send(bytes);
+            }
+
+            @Override
+            public void onError(WebSocket webSocket, Exception exception) {
+                // No-op.
+            }
+
+            @Override
+            public void onStart() {
+                // No-op.
+            }
+        };
+        server.start();
+        for (int i = 0; i < 100 && server.getPort() == 0; i++) {
+            Thread.sleep(10);
+        }
         try (DockerLocalProxy proxy = new DockerLocalProxy(
-                "http://127.0.0.1:" + upstream.getAddress().getPort(), () -> "session-token")) {
+                "http://127.0.0.1:" + server.getPort(), () -> "session-token")) {
             proxy.start();
+            assertThat(proxy.dockerHost()).startsWith("tcp://127.0.0.1:");
             try (Socket client = new Socket("127.0.0.1", proxy.port())) {
+                client.setSoTimeout(5000);
                 OutputStream output = client.getOutputStream();
-                output.write(("GET /_ping HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n")
-                        .getBytes(StandardCharsets.ISO_8859_1));
+                output.write("docker-upgrade-payload".getBytes(StandardCharsets.UTF_8));
                 output.flush();
-                String response = new String(readAll(client.getInputStream()), StandardCharsets.ISO_8859_1);
-                assertThat(response).startsWith("HTTP/1.1 200").endsWith("OK");
+                InputStream input = client.getInputStream();
+                byte[] echoed = input.readNBytes("docker-upgrade-payload".length());
+                assertThat(new String(echoed, StandardCharsets.UTF_8))
+                        .isEqualTo("docker-upgrade-payload");
             }
         } finally {
-            upstream.stop(0);
+            server.stop(0);
         }
-        assertThat(token.get()).isEqualTo("session-token");
-        assertThat(port.get()).isEqualTo("8080");
-    }
-
-    private static byte[] readAll(InputStream input) throws Exception {
-        return input.readAllBytes();
     }
 }

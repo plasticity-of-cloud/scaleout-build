@@ -27,7 +27,7 @@ cp "$SCRIPT_DIR/entrypoint.sh" "$work/docker/microvm/"
 cp "$JAR" "$work/target/docker-session.jar"
 (cd "$work" && zip -qr artifact.zip Dockerfile target docker)
 key="${ARTIFACT_PREFIX%/}/${IMAGE_NAME}/$(date -u +%Y%m%dT%H%M%SZ).zip"
-aws s3 cp "$work/artifact.zip" "s3://${MICROVM_ARTIFACT_BUCKET}/${key}" --region "$AWS_REGION"
+aws s3 cp "$work/artifact.zip" "s3://${MICROVM_ARTIFACT_BUCKET}/${key}" --region "$AWS_REGION" >&2
 
 cat >"$work/request.json" <<JSON
 {
@@ -51,4 +51,32 @@ JSON
 
 aws lambda-microvms create-microvm-image --region "$AWS_REGION" \
   --cli-input-json "file://$work/request.json" \
-  --query '[imageArn,imageVersion]' --output text
+  --query '[imageArn,imageVersion]' --output text > "$work/create-microvm-image.out"
+read -r image_arn image_version < "$work/create-microvm-image.out"
+if [[ -z "$image_arn" || -z "$image_version" || "$image_arn" == "None" || "$image_version" == "None" ]]; then
+  echo "CreateMicrovmImage returned no image ARN/version" >&2
+  exit 1
+fi
+if [[ "${MICROVM_WAIT:-true}" == "true" ]]; then
+  echo "Waiting for image build and active version..." >&2
+  for _ in $(seq 1 120); do
+    state=$(aws lambda-microvms list-microvm-image-builds --region "$AWS_REGION" \
+      --image-identifier "$image_arn" --image-version "$image_version" \
+      --query 'items[0].buildState' --output text 2>/dev/null || true)
+    active=$(aws lambda-microvms get-microvm-image --region "$AWS_REGION" \
+      --image-identifier "$image_arn" \
+      --query 'latestActiveImageVersion' --output text 2>/dev/null || true)
+    echo "  build state: ${state:-unknown}, active version: ${active:-none}" >&2
+    case "$state" in
+      *FAILED|FAILED) echo "MicroVM image build failed" >&2; exit 1 ;;
+    esac
+    if [[ "$state" == "SUCCESSFUL" && "$active" == "$image_version" ]]; then
+      break
+    fi
+    sleep 15
+  done
+  [[ "${state:-}" == "SUCCESSFUL" && "${active:-}" == "$image_version" ]] || {
+    echo "Timed out waiting for active MicroVM image version" >&2; exit 1; }
+fi
+
+cat "$work/create-microvm-image.out"

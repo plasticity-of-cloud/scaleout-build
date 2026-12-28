@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
-# Starts dockerd before the MicroVM lifecycle-hook server exposes readiness on port 9000.
+# Starts dockerd and the WebSocket bridge before the MicroVM lifecycle-hook server reports ready.
 set -euo pipefail
 
 mkdir -p /var/lib/docker /var/run/docker
-# The TCP listener is reachable only through Lambda MicroVM's authenticated ingress. Lambda
-# MicroVMs use overlay2; vfs is available only as a local nested-Docker smoke-test fallback.
-storage_driver="${SCALEOUT_DOCKER_STORAGE_DRIVER:-overlay2}"
+# The bridge is the only listener reachable through Lambda MicroVM ingress. Docker's TCP listener
+# stays disabled; clients reach dockerd through the authenticated WebSocket-to-Unix-socket bridge.
 nohup dockerd \
   --host=unix:///var/run/docker.sock \
-  --host=tcp://0.0.0.0:8080 \
-  --tls=false \
-  --storage-driver="$storage_driver" \
+  --storage-driver="${SCALEOUT_DOCKER_STORAGE_DRIVER:-overlay2}" \
   --log-level=warn \
   >/var/log/scaleout-dockerd.log 2>&1 &
 dockerd_pid=$!
@@ -28,5 +25,21 @@ for _ in $(seq 1 120); do
 done
 
 docker info >/dev/null 2>&1 || { echo "dockerd did not become ready" >&2; exit 1; }
+
+java -cp /opt/scaleout-docker/docker-session.jar \
+  ai.codriverlabs.scaleoutbuild.dockersession.DockerWebSocketBridge 8080 /var/run/docker.sock &
+bridge_pid=$!
+
+for _ in $(seq 1 50); do
+  if ! kill -0 "$bridge_pid" 2>/dev/null; then
+    echo "Docker WebSocket bridge exited during startup" >&2
+    exit 1
+  fi
+  if (echo > /dev/tcp/127.0.0.1/8080) >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.2
+done
+
 exec java -cp /opt/scaleout-docker/docker-session.jar \
   ai.codriverlabs.scaleoutbuild.dockersession.DockerMicrovmHookServer 9000

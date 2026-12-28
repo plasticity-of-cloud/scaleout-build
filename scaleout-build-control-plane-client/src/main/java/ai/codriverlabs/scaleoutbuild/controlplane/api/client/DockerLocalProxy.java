@@ -3,44 +3,45 @@
  */
 package ai.codriverlabs.scaleoutbuild.controlplane.api.client;
 
-import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.time.Duration;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 
 /**
- * Loopback Docker API proxy for a dedicated remote MicroVM.
+ * Loopback Docker API tunnel for a dedicated remote MicroVM.
  *
- * <p>This is the non-Maven and Maven-shared data path. The Docker CLI is configured with
- * {@code DOCKER_HOST=tcp://127.0.0.1:<random-port>}; the proxy adds the MicroVM's AWS-issued
- * authentication headers and relays bytes to its HTTPS ingress. No public gateway, NLB, ACM
- * certificate, deployment token, or client-IP session binding is involved.
+ * <p>The Docker CLI is configured with {@code DOCKER_HOST=tcp://127.0.0.1:<random-port>}. Each
+ * accepted TCP connection is carried as a binary WebSocket to the MicroVM's authenticated HTTPS
+ * ingress, where the VM-side bridge writes the bytes to dockerd's Unix socket. This preserves
+ * Docker's HTTP/1.1 hijack protocol, which the Lambda ingress does not forward: raw {@code
+ * Upgrade: tcp} or {@code h2c} requests arrive at dockerd without the upgrade headers and fail.
  *
- * <p>Because the proxy is local and session-scoped, BuildKit's unversioned {@code /grpc} and
- * {@code /session} hijack requests are forwarded like any other connection. The proxy is also the
- * place to refresh the short-lived MicroVM token without restarting the Docker CLI.
+ * <p>The WebSocket itself uses the Lambda MicroVM proxy's normal authenticated TLS ingress. The
+ * token is scoped to port 8080, which is also the ingress default target port, so no additional
+ * port subprotocol is needed. The Docker CLI never sees this token.
  */
 public final class DockerLocalProxy implements AutoCloseable {
 
-    private static final int MAX_HEADER_BYTES = 64 * 1024;
     private static final int BUFFER_BYTES = 64 * 1024;
 
     private final URI endpoint;
     private final Supplier<String> tokenSupplier;
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .build();
     private final ExecutorService connections = Executors.newCachedThreadPool(
             runnable -> daemonThread(runnable, "scaleout-docker-proxy-connection"));
     private java.net.ServerSocket serverSocket;
@@ -53,7 +54,7 @@ public final class DockerLocalProxy implements AutoCloseable {
         if (tokenSupplier == null) {
             throw new IllegalArgumentException("tokenSupplier");
         }
-        this.endpoint = URI.create(normalizeEndpoint(endpoint));
+        this.endpoint = URI.create(webSocketEndpoint(endpoint));
         this.tokenSupplier = tokenSupplier;
     }
 
@@ -104,7 +105,6 @@ public final class DockerLocalProxy implements AutoCloseable {
                 connections.execute(() -> handle(socket));
             } catch (IOException e) {
                 if (!serverSocket.isClosed()) {
-                    // The accept loop is best-effort; a closed listener is normal shutdown.
                     System.getLogger(DockerLocalProxy.class.getName())
                             .log(System.Logger.Level.WARNING, "Docker proxy accept failed", e);
                 }
@@ -114,240 +114,117 @@ public final class DockerLocalProxy implements AutoCloseable {
 
     private void handle(Socket client) {
         try (client) {
-            BufferedInputStream input = new BufferedInputStream(client.getInputStream(), BUFFER_BYTES);
-            OutputStream output = client.getOutputStream();
-            client.setSoTimeout(15_000);
-            Request request = Request.read(input);
-            client.setSoTimeout(0);
-            if (request == null) {
-                return;
-            }
-            String token;
-            try {
-                token = tokenSupplier.get();
-            } catch (RuntimeException e) {
-                respond(output, 502, "{\"message\":\"failed to refresh Docker session: "
-                        + jsonEscape(safeMessage(e)) + "\"}");
-                return;
-            }
+            String token = tokenSupplier.get();
             if (token == null || token.isBlank()) {
-                respond(output, 502, "{\"message\":\"Docker session has no token\"}");
                 return;
             }
-            try (Socket upstream = openUpstream()) {
-                relay(input, output, upstream, request, token);
-            } catch (IOException e) {
-                // The Docker CLI reports the connection failure; do not leak tokens in logs.
-            }
-        } catch (EOFException ignored) {
-            // A client opened and closed a connection without sending a request.
-        } catch (IOException | RuntimeException ignored) {
-            // A malformed/aborted local connection must not affect other Docker commands.
-        }
-    }
+            OutputStream output = client.getOutputStream();
+            Object outputLock = new Object();
+            WebSocket.Listener listener = new WebSocket.Listener() {
+                @Override
+                public void onOpen(WebSocket webSocket) {
+                    webSocket.request(1);
+                }
 
-    private void relay(InputStream clientInput, OutputStream clientOutput, Socket upstream,
-                       Request request, String token) throws IOException {
-        OutputStream upstreamOutput = upstream.getOutputStream();
-        InputStream upstreamInput = upstream.getInputStream();
-        boolean upgrade = request.isUpgrade();
-        String authority = authority(endpoint);
+                @Override
+                public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data,
+                                                   boolean last) {
+                    write(output, outputLock, data);
+                    webSocket.request(1);
+                    return null;
+                }
 
-        StringBuilder head = new StringBuilder(1024);
-        head.append(request.method()).append(' ').append(request.target()).append(' ')
-                .append(request.httpVersion()).append("\r\n");
-        for (Header header : request.headers()) {
-            String lower = header.name().toLowerCase(Locale.ROOT);
-            if (lower.equals("host") || lower.equals("connection")
-                    || lower.equals("keep-alive") || lower.equals("proxy-connection")
-                    || lower.equals("te") || lower.equals("trailer")
-                    || lower.equals("x-aws-proxy-auth") || lower.equals("x-aws-proxy-port")) {
-                continue;
-            }
-            head.append(header.name()).append(": ").append(header.value()).append("\r\n");
-        }
-        head.append("Host: ").append(authority).append("\r\n");
-        if (upgrade) {
-            head.append("Connection: Upgrade\r\n");
-            String upgradeProtocol = request.header("upgrade");
-            if (upgradeProtocol != null) {
-                head.append("Upgrade: ").append(upgradeProtocol).append("\r\n");
-            }
-        } else {
-            head.append("Connection: close\r\n");
-        }
-        head.append("X-aws-proxy-auth: ").append(token).append("\r\n");
-        head.append("X-aws-proxy-port: 8080\r\n\r\n");
-        upstreamOutput.write(head.toString().getBytes(StandardCharsets.ISO_8859_1));
-        upstreamOutput.flush();
+                @Override
+                public CompletionStage<?> onText(WebSocket webSocket, CharSequence data,
+                                                 boolean last) {
+                    write(output, outputLock,
+                            ByteBuffer.wrap(data.toString().getBytes(StandardCharsets.UTF_8)));
+                    webSocket.request(1);
+                    return null;
+                }
 
-        Thread upstreamPump = new Thread(() -> {
+                @Override
+                public CompletionStage<?> onClose(WebSocket webSocket, int statusCode,
+                                                  String reason) {
+                    try {
+                        client.close();
+                    } catch (IOException ignored) {
+                        // Peer already closed.
+                    }
+                    return null;
+                }
+
+                @Override
+                public void onError(WebSocket webSocket, Throwable error) {
+                    try {
+                        client.close();
+                    } catch (IOException ignored) {
+                        // Peer already closed.
+                    }
+                }
+            };
+            WebSocket webSocket;
             try {
-                copy(clientInput, upstreamOutput);
-            } catch (IOException ignored) {
-                // The response half closes the connection.
+                webSocket = httpClient.newWebSocketBuilder()
+                        .connectTimeout(Duration.ofSeconds(20))
+                        .header("X-aws-proxy-auth", token)
+                        .header("X-aws-proxy-port", "8080")
+                        .buildAsync(endpoint, listener)
+                        .get(30, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                return;
             }
-        }, "scaleout-docker-proxy-upstream");
-        upstreamPump.setDaemon(true);
-        upstreamPump.start();
-        copy(upstreamInput, clientOutput);
-        clientOutput.flush();
+            pumpToWebSocket(client, webSocket);
+        } catch (IOException | RuntimeException ignored) {
+            // A malformed or aborted local connection must not affect other Docker commands.
+        }
+    }
+
+    private static void pumpToWebSocket(Socket client, WebSocket webSocket) {
+        try (InputStream input = client.getInputStream()) {
+            byte[] buffer = new byte[BUFFER_BYTES];
+            int read;
+            while ((read = input.read(buffer)) >= 0) {
+                if (read > 0) {
+                    webSocket.sendBinary(ByteBuffer.wrap(buffer, 0, read), true).join();
+                }
+            }
+            webSocket.sendClose(WebSocket.NORMAL_CLOSURE, "client closed").join();
+        } catch (IOException | RuntimeException ignored) {
+            webSocket.abort();
+        }
+    }
+
+    private static void write(OutputStream output, Object lock, ByteBuffer data) {
+        byte[] bytes = new byte[data.remaining()];
+        data.get(bytes);
         try {
-            upstream.close();
-        } catch (IOException ignored) {
-            // Already closed.
-        }
-    }
-
-    private Socket openUpstream() throws IOException {
-        String scheme = endpoint.getScheme() == null ? "https" : endpoint.getScheme();
-        String host = endpoint.getHost();
-        int port = endpoint.getPort();
-        if (host == null || host.isBlank()) {
-            throw new IOException("invalid Docker session endpoint");
-        }
-        if ("http".equalsIgnoreCase(scheme)) {
-            Socket socket = new Socket();
-            socket.connect(new InetSocketAddress(host, port < 0 ? 80 : port), 10_000);
-            return socket;
-        }
-        if (!"https".equalsIgnoreCase(scheme)) {
-            throw new IOException("unsupported Docker session scheme " + scheme);
-        }
-        SSLSocket socket = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
-        socket.connect(new InetSocketAddress(host, port < 0 ? 443 : port), 10_000);
-        javax.net.ssl.SSLParameters parameters = socket.getSSLParameters();
-        parameters.setEndpointIdentificationAlgorithm("HTTPS");
-        socket.setSSLParameters(parameters);
-        socket.startHandshake();
-        return socket;
-    }
-
-    private static void respond(OutputStream output, int status, String body) throws IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-        String reason = status == 502 ? "Bad Gateway" : "Error";
-        String head = "HTTP/1.1 " + status + " " + reason + "\r\n"
-                + "Content-Type: application/json\r\n"
-                + "Content-Length: " + bytes.length + "\r\n"
-                + "Connection: close\r\n\r\n";
-        output.write(head.getBytes(StandardCharsets.ISO_8859_1));
-        output.write(bytes);
-        output.flush();
-    }
-
-    private static void copy(InputStream input, OutputStream output) throws IOException {
-        byte[] buffer = new byte[BUFFER_BYTES];
-        int read;
-        while ((read = input.read(buffer)) >= 0) {
-            if (read > 0) {
-                output.write(buffer, 0, read);
+            synchronized (lock) {
+                output.write(bytes);
+                output.flush();
             }
+        } catch (IOException ignored) {
+            // The client went away; the bridge closes its side and the socket.
         }
-        output.flush();
     }
 
-    private static String authority(URI uri) {
-        String host = uri.getHost();
-        int port = uri.getPort();
-        boolean defaultPort = port < 0
-                || ("https".equalsIgnoreCase(uri.getScheme()) && port == 443)
-                || ("http".equalsIgnoreCase(uri.getScheme()) && port == 80);
-        return defaultPort ? host : host + ":" + port;
-    }
-
-    private static String normalizeEndpoint(String endpoint) {
+    static String webSocketEndpoint(String endpoint) {
         String value = endpoint.trim();
-        if (!value.startsWith("http://") && !value.startsWith("https://")) {
-            value = "https://" + value;
+        if (value.startsWith("https://")) {
+            return "wss://" + value.substring("https://".length());
+        }
+        if (value.startsWith("http://")) {
+            return "ws://" + value.substring("http://".length());
+        }
+        if (!value.startsWith("wss://") && !value.startsWith("ws://")) {
+            return "wss://" + value;
         }
         return value;
-    }
-
-    private static String safeMessage(Throwable error) {
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
-    }
-
-    private static String jsonEscape(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", " ").replace("\r", " ");
     }
 
     private static Thread daemonThread(Runnable runnable, String name) {
         Thread thread = new Thread(runnable, name);
         thread.setDaemon(true);
         return thread;
-    }
-
-    private record Header(String name, String value) {
-    }
-
-    private record Request(String method, String target, String httpVersion,
-                           List<Header> headers) {
-
-        static Request read(InputStream input) throws IOException {
-            ByteArrayOutputStream head = new ByteArrayOutputStream();
-            int matched = 0;
-            while (head.size() < MAX_HEADER_BYTES) {
-                int value = input.read();
-                if (value < 0) {
-                    if (head.size() == 0) {
-                        return null;
-                    }
-                    throw new EOFException("partial HTTP request");
-                }
-                head.write(value);
-                matched = switch (matched) {
-                    case 0 -> value == '\r' ? 1 : 0;
-                    case 1 -> value == '\n' ? 2 : (value == '\r' ? 1 : 0);
-                    case 2 -> value == '\r' ? 3 : 0;
-                    case 3 -> value == '\n' ? 4 : 0;
-                    default -> 0;
-                };
-                if (matched == 4) {
-                    break;
-                }
-            }
-            if (head.size() >= MAX_HEADER_BYTES) {
-                throw new IOException("HTTP request headers exceed " + MAX_HEADER_BYTES);
-            }
-            String[] lines = head.toString(StandardCharsets.ISO_8859_1).split("\\r\\n");
-            if (lines.length == 0) {
-                throw new IOException("empty HTTP request");
-            }
-            String[] requestLine = lines[0].split(" ", 3);
-            if (requestLine.length != 3) {
-                throw new IOException("malformed HTTP request line");
-            }
-            List<Header> headers = new ArrayList<>();
-            for (int i = 1; i < lines.length; i++) {
-                String line = lines[i];
-                if (line.isEmpty()) {
-                    continue;
-                }
-                int colon = line.indexOf(':');
-                if (colon > 0) {
-                    headers.add(new Header(line.substring(0, colon).trim(),
-                            line.substring(colon + 1).trim()));
-                }
-            }
-            return new Request(requestLine[0], requestLine[1], requestLine[2], headers);
-        }
-
-        boolean isUpgrade() {
-            String connection = header("connection");
-            String upgrade = header("upgrade");
-            return upgrade != null && connection != null
-                    && connection.toLowerCase(Locale.ROOT).contains("upgrade");
-        }
-
-        String header(String name) {
-            for (Header header : headers) {
-                if (header.name().equalsIgnoreCase(name)) {
-                    return header.value();
-                }
-            }
-            return null;
-        }
     }
 }

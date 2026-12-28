@@ -4,8 +4,10 @@ This optional capability runs an ordinary Docker CLI against a dedicated, short-
 MicroVM. It is extracted from the Docker session portion of PR #113; it is independent of the
 CodeBuild-compatible runner and the existing scaleout-build control plane.
 
-The Docker client sends API traffic to a random loopback port. `scaleout` relays that traffic
-straight to the session's authenticated MicroVM ingress on port 8080. Lambda only creates the
+The Docker client sends API traffic to a random loopback port. `scaleout` tunnels each connection
+as a binary WebSocket to the session's authenticated MicroVM ingress, where a small in-guest bridge
+writes the bytes to dockerd's Unix socket. The WebSocket preserves Docker's hijacked/upgraded
+connections, which the ingress does not forward as raw HTTP upgrades. Lambda only creates the
 session, refreshes its ingress token, and terminates it. It never sees the build context or Docker
 API stream.
 
@@ -15,12 +17,15 @@ API stream.
   `lambda:InvokeFunction` on its exact ARN.
 - The local proxy binds **only** to `127.0.0.1` and keeps the MicroVM ingress token out of the
   Docker CLI environment.
+- Each Docker connection is carried as a binary WebSocket. An in-guest bridge writes the bytes to
+  dockerd's Unix socket, preserving Docker's exec/attach hijacks and BuildKit's `/grpc` sessions
+  even though the Lambda ingress does not forward arbitrary HTTP `Upgrade` headers.
 - Tokens are scoped to port 8080 and expire after one hour. The local proxy refreshes them before
   expiry without restarting Docker.
 - Every command gets its own MicroVM. `scaleout docker run -- sh -c 'docker build ... && docker
   push ...'` preserves one daemon and image cache for a build/push pair.
-- The session runtime role has CloudWatch Logs access and optional ECR push permissions only. It
-  has no S3, DynamoDB, Secrets Manager, ECS, or control-plane permissions.
+- The session runtime role has CloudWatch Logs access only. It has no S3, DynamoDB, Secrets Manager, ECS,
+  ECR, or control-plane permissions. Registry credentials are supplied by the Docker client.
 - MicroVM maximum duration defaults to two hours and bounds abandoned client sessions even if a
   process dies before it calls `close`.
 
@@ -66,12 +71,8 @@ shared host.
 |---|---:|---|
 | `dockerSessionMaximumSeconds` | `7200` | Maximum session/VM duration, 60–7200 seconds |
 | `dockerMicrovmVpcEgressConnectorArn` | empty | Private VPC egress connector, if required |
-| `dockerEcrRepositoryArns` | empty | Comma-separated ECR repositories this Docker VM may push to |
 | `dockerSessionJar` | session module target jar | Path to the shaded session Lambda archive |
 
-If `dockerEcrRepositoryArns` is empty, Docker builds can still produce local images and pull public
-base images. Add only repositories that a session must push to; the execution role gets no broad ECR
-repository access.
 
 ## Run a Docker command
 
@@ -110,12 +111,13 @@ mvn -pl scaleout-build-docker-session -am package -DskipTests
 docker build -f scaleout-build-docker-session/docker/microvm/Dockerfile \
   -t scaleout-docker-session scaleout-build-docker-session
 docker run --rm --privileged -e SCALEOUT_DOCKER_STORAGE_DRIVER=vfs \
-  -p 127.0.0.1:18080:8080 scaleout-docker-session
-curl http://127.0.0.1:18080/_ping
+  -p 127.0.0.1:18080:8080 -p 127.0.0.1:19000:9000 scaleout-docker-session
+curl http://127.0.0.1:19000/aws/lambda-microvms/runtime/v1/ready
 ```
 
-`--privileged` and `vfs` are local-test substitutes only. The deployed MicroVM receives its required
-capabilities from the image's `additionalOsCapabilities=["ALL"]` request and continues to use
-`overlay2`.
+Port 8080 now speaks WebSocket, not raw HTTP. Use `DockerLocalProxy` (or a deployed session through
+`scaleout docker run`) to send Docker API bytes through it; raw `curl` against 8080 is expected to
+fail. `--privileged` and `vfs` are local-test substitutes only. The deployed MicroVM receives its
+required capabilities from `additionalOsCapabilities=["ALL"]` and continues to use `overlay2`.
 Docker Maven plugin can bind `scaleout-build:docker-proxy` before it and point that plugin at
 `${scaleout.docker.host}`, then bind `scaleout-build:docker-proxy-stop` afterwards.

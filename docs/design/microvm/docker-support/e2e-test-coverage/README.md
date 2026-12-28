@@ -11,11 +11,11 @@ Docker CLI
   │ DOCKER_HOST=tcp://127.0.0.1:<random port>
   ▼
 scaleout loopback proxy
-  │ HTTPS + X-aws-proxy-auth token, port 8080
+  │ binary WebSocket over HTTPS + X-aws-proxy-auth token
   ▼
 Lambda MicroVM authenticated ingress
   ▼
-dockerd in one dedicated MicroVM
+in-guest WebSocket bridge -> dockerd Unix socket in one dedicated MicroVM
 ```
 
 The caller invokes the `DockerSessionFunction` only to create, refresh, and close a session.
@@ -52,7 +52,8 @@ AWS region with the exact image and stack artifacts intended for deployment:
 2. The Docker daemon, build context, and BuildKit traffic never transit the session Lambda.
 3. The caller cannot obtain direct MicroVM, DynamoDB, S3, ECS, or secrets access from the session
    policy.
-4. The MicroVM execution role has only logs and explicitly allowlisted ECR repository access.
+4. The MicroVM execution role has only log access; ECR permissions come from the registry
+   credentials supplied by the Docker client.
 5. Tokens work only for port 8080, refresh transparently, and are never exposed through
    `DOCKER_HOST`, process arguments, or normal client output.
 6. Registry credentials are supplied through normal Docker client authentication; the session
@@ -80,14 +81,8 @@ The deployment is intentionally two-step:
    - `DockerMicrovmExecutionRoleArn`
 
 For ECR push tests, create a dedicated repository, for example
-`scaleout-docker-e2e-<run-id>`, and deploy the stack with:
-
-```bash
--c dockerEcrRepositoryArns=arn:aws:ecr:${AWS_REGION}:${AWS_ACCOUNT_ID}:repository/scaleout-docker-e2e-${RUN_ID}
-```
-
-Do not use a production repository. The execution role can push only to repositories explicitly
-listed in this CDK context value.
+`scaleout-docker-e2e-<run-id>`. The Docker push uses the ECR identity supplied through normal Docker
+registry authentication on the caller; the MicroVM execution role receives no ECR permissions.
 
 ### Test identities
 
@@ -97,8 +92,8 @@ Create distinct identities or permission sets. Record their ARNs in the test evi
 |---|---|---|
 | `docker-session-caller` | `lambda:InvokeFunction` on the exact `DockerSessionFunctionArn` | Lambda MicroVM, DynamoDB, S3, ECS, Secrets Manager, IAM, or broad ECR permissions |
 | deployment/image operator | CDK deployment plus image-build permissions | Not used for caller-boundary tests |
-| ECR-push test caller | Session invocation plus temporary ECR login/push rights to the dedicated test repository | Any production or unlisted ECR repository |
-| Docker MicroVM execution role | Supplied by the stack | S3, DynamoDB, ECS, Secrets Manager, control-plane, and non-allowlisted ECR repository access |
+| ECR-push test caller | Session invocation plus ECR login/push rights to the dedicated test repository | Any production or unlisted ECR repository |
+| Docker MicroVM execution role | Supplied by the stack | S3, DynamoDB, ECS, Secrets Manager, ECR, and control-plane access |
 
 Start from [`docs/iam/docker-microvm-session-invoke-policy.json`](../../../../iam/docker-microvm-session-invoke-policy.json)
 for the caller policy. Replace the placeholder with the exact session function ARN.
@@ -167,9 +162,12 @@ and explicitly cleans it up.
 
 1. Invoke `{"action":"create"}` using `docker-session-caller`.
 2. Record `sessionId`, `microvmId`, endpoint, expiry, and the DynamoDB item.
-3. Poll `{"action":"refresh","sessionId":"..."}` until it returns a non-empty token and a
-   reachable endpoint.
-4. Invoke `{"action":"close","sessionId":"..."}`.
+3. Poll `{"action":"refresh","sessionId":"..."}` until it returns a non-empty token and an
+   endpoint.
+4. Complete a WebSocket handshake to that endpoint with the token in `X-aws-proxy-auth`, then close
+   it. Raw HTTP `_ping` is not a readiness check: the in-guest bridge intentionally accepts only
+   WebSocket traffic.
+5. Invoke `{"action":"close","sessionId":"..."}`.
 5. Poll `GetMicrovm` as the deployment operator until the MicroVM is terminal.
 6. Assert the DynamoDB item no longer exists.
 7. Invoke `close` again.
@@ -376,6 +374,50 @@ After the run:
 3. Confirm the session table has no records for the test run.
 4. Destroy the standalone test stack unless it is retained as a controlled integration environment.
 5. Delete the retained artifact bucket contents before deleting the bucket, if the stack policy kept it.
+
+## Automation implementation
+
+The suite is implemented in `scripts/e2e/docker-microvm-e2e.sh` and the manually dispatched
+`.github/workflows/docker-microvm-e2e.yml` workflow. The script builds all artifacts, performs the
+two-phase deployment, creates and waits for the MicroVM image, runs the functional/security cases,
+and cleans up the stack, ECR repository, image, and temporary IAM identities.
+
+Automated coverage currently includes DMS-E2E-01 through DMS-E2E-07, DMS-E2E-09, and DMS-E2E-11.
+The workflow exposes inputs for region, session maximum duration, retaining the stack, IAM isolation,
+and abandonment coverage. `REUSE_IMAGE_ARN`/`REUSE_IMAGE_VERSION` allow faster iteration against an
+already-built image, and `KEEP_IMAGE=true` preserves it for a subsequent run.
+
+DMS-E2E-08 (waiting more than 55 minutes for token refresh), DMS-E2E-10 (private VPC egress, which
+requires customer-specific connector fixtures), and DMS-E2E-12 (`docker-proxy` with a third-party
+Docker Maven plugin) remain manual qualification cases. DMS-E2E-11 (`docker-build`) is automated.
+
+The first successful full run happened on 2026-12-28 in `eu-west-1`; it exercised:
+
+- bootstrap and final CDK deployments;
+- create/refresh/close and ingress token retrieval;
+- Docker CLI builds and BuildKit through the WebSocket proxy;
+- ECR push with caller-supplied registry authentication;
+- an invoke-only caller identity and execution-role policy assertions;
+- abandonment termination at a 120-second maximum duration;
+- the Maven `docker-build` goal;
+- cleanup of all test resources.
+
+## Why the data plane is WebSocket
+
+The first deployed runs exposed an important platform behavior: Lambda MicroVM ingress strips
+arbitrary HTTP/1.1 `Upgrade` headers. Raw forwarding of Docker's `Upgrade: tcp` or `h2c` requests
+made the daemon return normal HTTP responses (or `no upgrade proto`), breaking BuildKit.
+
+The implementation therefore uses a binary WebSocket for each Docker client connection:
+
+1. `DockerLocalProxy` accepts a loopback TCP connection and opens one authenticated WebSocket to
+   the MicroVM ingress.
+2. Lambda ingress carries WebSocket frames to port 8080 in the MicroVM.
+3. `DockerWebSocketBridge` writes those bytes to dockerd's Unix socket and returns the responses.
+4. Docker's hijacked streams remain byte-for-byte intact, so BuildKit's gRPC and exec sessions work.
+
+A regression test covers the old duplicate-`Upgrade` failure, and the deployed suite now verifies
+both the standard `docker` builder and a `docker-container` BuildKit builder.
 
 ## Automation plan
 

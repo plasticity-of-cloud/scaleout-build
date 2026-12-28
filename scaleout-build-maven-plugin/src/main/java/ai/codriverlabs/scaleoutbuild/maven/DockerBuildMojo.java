@@ -56,13 +56,17 @@ public final class DockerBuildMojo extends AbstractMojo {
 
     @Override
     public void execute() throws MojoExecutionException {
-        if (functionArn == null || functionArn.isBlank()) {
+        String sessionFunctionArn = functionArn;
+        if (sessionFunctionArn == null || sessionFunctionArn.isBlank()) {
+            sessionFunctionArn = System.getenv("SCALEOUT_DOCKER_SESSION_FUNCTION_ARN");
+        }
+        if (sessionFunctionArn == null || sessionFunctionArn.isBlank()) {
             throw new MojoExecutionException(
                     "Set scaleout.docker.sessionFunctionArn or SCALEOUT_DOCKER_SESSION_FUNCTION_ARN");
         }
         String key = project.getBasedir().getAbsolutePath();
         DockerProxySupport.Running running =
-                DockerProxySupport.start(key, functionArn, region(), waitSeconds);
+                DockerProxySupport.start(key, sessionFunctionArn, region(), waitSeconds);
         try {
             List<String> command = new ArrayList<>();
             command.add(dockerCommand);

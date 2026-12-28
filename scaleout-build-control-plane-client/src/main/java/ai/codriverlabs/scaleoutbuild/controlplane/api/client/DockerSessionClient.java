@@ -117,29 +117,31 @@ public final class DockerSessionClient implements AutoCloseable {
             return false;
         }
         try {
-            String base = endpoint.trim();
-            if (!base.startsWith("http://") && !base.startsWith("https://")) {
-                base = "https://" + base;
-            }
-            if (base.endsWith("/")) {
-                base = base.substring(0, base.length() - 1);
-            }
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
-                            java.net.URI.create(base + "/_ping"))
-                    .timeout(Duration.ofSeconds(5))
-                    .header("X-aws-proxy-auth", token)
-                    .header("X-aws-proxy-port", "8080")
-                    .GET()
-                    .build();
-            java.net.http.HttpResponse<Void> response = java.net.http.HttpClient.newBuilder()
+            java.util.concurrent.CountDownLatch opened =
+                    new java.util.concurrent.CountDownLatch(1);
+            java.net.http.WebSocket.Listener listener = new java.net.http.WebSocket.Listener() {
+                @Override
+                public void onOpen(java.net.http.WebSocket webSocket) {
+                    opened.countDown();
+                    webSocket.sendClose(java.net.http.WebSocket.NORMAL_CLOSURE, "ready");
+                }
+            };
+            java.net.http.HttpClient.newBuilder()
                     .connectTimeout(Duration.ofSeconds(5))
                     .build()
-                    .send(request, java.net.http.HttpResponse.BodyHandlers.discarding());
-            return response.statusCode() == 200;
+                    .newWebSocketBuilder()
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .header("X-aws-proxy-auth", token)
+                    .header("X-aws-proxy-port", "8080")
+                    .buildAsync(java.net.URI.create(
+                            DockerLocalProxy.webSocketEndpoint(endpoint)), listener)
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            return opened.await(5, java.util.concurrent.TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
-        } catch (RuntimeException | java.io.IOException e) {
+        } catch (RuntimeException | java.util.concurrent.ExecutionException
+                 | java.util.concurrent.TimeoutException e) {
             return false;
         }
     }

@@ -55,7 +55,11 @@ public final class DockerRunCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        if (functionArn == null || functionArn.isBlank()) {
+        String sessionFunctionArn = functionArn;
+        if (sessionFunctionArn == null || sessionFunctionArn.isBlank()) {
+            sessionFunctionArn = System.getenv("SCALEOUT_DOCKER_SESSION_FUNCTION_ARN");
+        }
+        if (sessionFunctionArn == null || sessionFunctionArn.isBlank()) {
             throw new IllegalArgumentException(
                     "Missing --function-arn or SCALEOUT_DOCKER_SESSION_FUNCTION_ARN");
         }
@@ -64,7 +68,7 @@ public final class DockerRunCommand implements Callable<Integer> {
         }
 
         String region = docker.parent.regionName();
-        try (DockerSessionClient sessions = new DockerSessionClient(functionArn, region)) {
+        try (DockerSessionClient sessions = new DockerSessionClient(sessionFunctionArn, region)) {
             String sessionId = null;
             try {
                 DockerSessionClient.Session created = sessions.create();

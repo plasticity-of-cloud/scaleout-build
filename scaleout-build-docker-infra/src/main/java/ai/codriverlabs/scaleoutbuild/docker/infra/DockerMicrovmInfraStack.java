@@ -102,7 +102,9 @@ public final class DockerMicrovmInfraStack extends Stack {
         Role executionRole = microvmRole("DockerMicrovmExecutionRole",
                 "Minimal runtime role for scaleout-build Docker MicroVMs");
         logGroup.grantWrite(executionRole);
-        grantEcrPush(executionRole, csvContext("dockerEcrRepositoryArns"));
+        // Registry credentials are supplied through Docker's normal registry-auth request by the
+        // caller, exactly as they are for any remote Docker daemon. The MicroVM role is not given
+        // ECR permissions.
 
         Role sessionRole = Role.Builder.create(this, "DockerSessionFunctionRole")
                 .assumedBy(new ServicePrincipal("lambda.amazonaws.com"))
@@ -121,7 +123,10 @@ public final class DockerMicrovmInfraStack extends Stack {
                 .actions(List.of("iam:PassRole")).resources(List.of(executionRole.getRoleArn()))
                 .conditions(Map.of("StringEquals", Map.of("iam:PassedToService", "lambda.amazonaws.com")))
                 .build());
-        List<String> connectors = new ArrayList<>(List.of(ingressConnectorArn));
+        List<String> connectors = new ArrayList<>(List.of(
+                String.format("arn:aws:lambda:%s:aws:network-connector:aws-network-connector:INTERNET_EGRESS",
+                        getRegion()),
+                ingressConnectorArn));
         if (!egressConnectorArn.isBlank()) {
             connectors.add(egressConnectorArn);
         }
@@ -164,18 +169,6 @@ public final class DockerMicrovmInfraStack extends Stack {
         return role;
     }
 
-    private void grantEcrPush(Role role, List<String> repositories) {
-        if (repositories.isEmpty()) {
-            return;
-        }
-        role.addToPolicy(PolicyStatement.Builder.create().effect(Effect.ALLOW)
-                .actions(List.of("ecr:GetAuthorizationToken")).resources(List.of("*")).build());
-        role.addToPolicy(PolicyStatement.Builder.create().effect(Effect.ALLOW)
-                .actions(List.of("ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload",
-                        "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"))
-                .resources(repositories).build());
-    }
-
     private void output(String id, String value, String description) {
         CfnOutput.Builder.create(this, id).value(value).description(description).build();
     }
@@ -188,15 +181,6 @@ public final class DockerMicrovmInfraStack extends Stack {
     private String contextOrDefault(String key, String defaultValue) {
         String value = context(key);
         return value.isBlank() ? defaultValue : value;
-    }
-
-    private List<String> csvContext(String key) {
-        String value = context(key);
-        if (value.isBlank()) {
-            return List.of();
-        }
-        return java.util.Arrays.stream(value.split(",")).map(String::trim)
-                .filter(part -> !part.isBlank()).toList();
     }
 
     private int integerContext(String key, int defaultValue, int minimum, int maximum) {

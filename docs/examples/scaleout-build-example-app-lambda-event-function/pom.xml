@@ -9,7 +9,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>ai.codriverlabs.example</groupId>
+    <groupId>cloud.plasticity.example</groupId>
     <artifactId>scaleout-build-example-app-lambda-event-function</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
@@ -50,13 +50,13 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.4.2</version>
                 <configuration>
-                    <archive><manifest><mainClass>ai.codriverlabs.example.HelloNative</mainClass></manifest></archive>
+                    <archive><manifest><mainClass>cloud.plasticity.example.HelloNative</mainClass></manifest></archive>
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>ai.codriverlabs</groupId>
+                <groupId>cloud.plasticity</groupId>
                 <artifactId>scaleout-build-maven-plugin</artifactId>
-                <version>1.0.1</version>
+                <version>2.0.0-SNAPSHOT</version>
                 <executions>
                     <execution>
                         <id>native-image-on-lambda-event-functions</id>
@@ -70,7 +70,7 @@
                         <architecture>x86_64</architecture>
                         <architecture>arm64</architecture>
                     </architectures>
-                    <mainClass>ai.codriverlabs.example.HelloNative</mainClass>
+                    <mainClass>cloud.plasticity.example.HelloNative</mainClass>
                     <imageName>hello-native</imageName>
                     <forceRemote>true</forceRemote>
                     <!-- Explicit: do not depend on the deployment's unchanged auto routing. -->

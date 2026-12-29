@@ -508,7 +508,7 @@ from `microvm-build-backend-phase1.md`'s own "Implementation order" section.
       only set `CMD` to the `java -cp ...` invocation, never overriding `ENTRYPOINT` — so Docker
       appended that `CMD` as *arguments to `native-image`* instead of replacing the entrypoint.
       The container actually ran `native-image -cp /home/quarkus/agent.jar java
-      ai.codriverlabs...`, nonsense arguments, which silently did nothing resembling starting an
+      cloud.plasticity...`, nonsense arguments, which silently did nothing resembling starting an
       HTTP server. Confirmed via CloudWatch: zero log events for the build, because the process
       that would have logged anything never ran. Fixed by overriding `ENTRYPOINT` explicitly in
       the Dockerfile rather than relying on `CMD` alone.

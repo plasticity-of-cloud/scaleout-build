@@ -141,7 +141,7 @@ unchanged — confirmed correct against `BuildService.start()`'s actual per-cell
 today inlines `TaskDefinitionRegistrar.registerIfChanged()` + `EcsTaskLauncher.runTask()` directly.
 
 ```java
-package ai.codriverlabs.scaleoutbuild.ecs;
+package cloud.plasticity.scaleoutbuild.ecs;
 
 /** One cell's launch/poll/stop operations, backend-agnostic. */
 public interface CellLauncher {
@@ -465,7 +465,7 @@ different `Dockerfile`/`CMD`. `scaleout-build-agent`'s existing `jib` profile (c
 full) already builds a self-contained image for the Mandrel base; the MicroVM image build
 (`MicroVmImageManager.triggerBuild`) submits a *separate* code artifact ZIP containing its own
 `Dockerfile` referencing the agent's published image by digest — so the Dockerfile for that ZIP sets
-`CMD ["java", "-cp", "agent.jar", "ai.codriverlabs.scaleoutbuild.build.agent.AgentHookServer"]`
+`CMD ["java", "-cp", "agent.jar", "cloud.plasticity.scaleoutbuild.build.agent.AgentHookServer"]`
 instead of `AgentMain`. No new Maven module, no new jar — one new class, one new Dockerfile (which
 already has a dedicated home: the image-build pipeline step that constructs the code-artifact ZIP,
 not committed to this repo as a template today and worth adding as

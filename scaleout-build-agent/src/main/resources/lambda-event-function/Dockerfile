@@ -14,4 +14,4 @@ ENV SCALEOUT_BUILD_TEMP_DIR=/tmp
 # `timeout` is deliberately not used here: Lambda's configured 900-second function timeout is the
 # outer backstop and guarantees the platform records a timed-out invocation correctly.
 ENTRYPOINT ["java", "-cp", "/home/quarkus/agent.jar", "com.amazonaws.services.lambda.runtime.api.client.AWSLambda"]
-CMD ["ai.codriverlabs.scaleoutbuild.build.agent.AgentLambdaHandler::handleRequest"]
+CMD ["cloud.plasticity.scaleoutbuild.build.agent.AgentLambdaHandler::handleRequest"]

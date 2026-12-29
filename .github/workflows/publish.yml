@@ -90,7 +90,7 @@ jobs:
             echo
             echo '```xml'
             echo '<plugin>'
-            echo '    <groupId>ai.codriverlabs</groupId>'
+            echo '    <groupId>cloud.plasticity</groupId>'
             echo '    <artifactId>scaleout-build-maven-plugin</artifactId>'
             echo "    <version>${VERSION}</version>"
             echo '    <configuration>'
@@ -274,7 +274,7 @@ jobs:
   # ── publish-central ────────────────────────────────────────────────────────────────────────────
   # Publishes the same five modules to Maven Central via the Central Portal API.
   # Runs after publish-maven so the GitHub Packages deployment is confirmed first.
-  # Requires namespace ai.codriverlabs to be verified at central.sonatype.com (done 2026-09-30).
+  # Requires namespace cloud.plasticity to be verified at central.sonatype.com (done 2026-09-30).
   #
   # Secrets consumed:
   #   CENTRAL_TOKEN_USERNAME  -- portal token name (not your Sonatype login)

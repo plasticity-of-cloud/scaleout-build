@@ -104,11 +104,11 @@ exactly what they use.
 ```
 scaleout-build-control-plane-client/
 ├── pom.xml
-└── src/main/java/ai/codriverlabs/scaleoutbuild/controlplane/api/client/
+└── src/main/java/cloud/plasticity/scaleoutbuild/controlplane/api/client/
     └── ControlPlaneClient.java
 ```
 
-**Package note:** placed under `ai.codriverlabs.scaleoutbuild.controlplane.api.client` —
+**Package note:** placed under `cloud.plasticity.scaleoutbuild.controlplane.api.client` —
 the same package `SigV4Signer` and `SigV4RequestFilter` already live in, within `-api`. This is
 not cosmetic: the CLI's native-image config
 (`scaleout-build-cli/src/main/resources/META-INF/native-image/.../native-image.properties`) sets
@@ -122,7 +122,7 @@ build failure, the same way the original `--initialize-at-run-time` need was dis
 ```xml
 <dependencies>
     <dependency>
-        <groupId>ai.codriverlabs</groupId>
+        <groupId>cloud.plasticity</groupId>
         <artifactId>scaleout-build-control-plane-api</artifactId>
         <version>${project.version}</version>
     </dependency>

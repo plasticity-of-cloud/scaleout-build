@@ -8,9 +8,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>ai.codriverlabs</groupId>
+        <groupId>cloud.plasticity</groupId>
         <artifactId>scaleout-build-parent</artifactId>
-        <version>1.0.1</version>
+        <version>2.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>scaleout-build-agent</artifactId>
@@ -28,7 +28,7 @@
 
     <dependencies>
         <dependency>
-            <groupId>ai.codriverlabs</groupId>
+            <groupId>cloud.plasticity</groupId>
             <artifactId>scaleout-build-shared</artifactId>
         </dependency>
         <dependency>
@@ -98,7 +98,7 @@
                             <transformers>
                                 <transformer
                                         implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                    <mainClass>ai.codriverlabs.scaleoutbuild.build.agent.AgentMain</mainClass>
+                                    <mainClass>cloud.plasticity.scaleoutbuild.build.agent.AgentMain</mainClass>
                                 </transformer>
                                 <transformer
                                         implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
@@ -174,7 +174,7 @@
                                 <credHelper>ecr-login</credHelper>
                             </to>
                             <container>
-                                <mainClass>ai.codriverlabs.scaleoutbuild.build.agent.AgentMain</mainClass>
+                                <mainClass>cloud.plasticity.scaleoutbuild.build.agent.AgentMain</mainClass>
                                 <!--
                                   Matches the Dockerfile's USER. Without it Jib defaults to the base
                                   image's user, which for this profile meant shipping a ROOT container

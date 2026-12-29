@@ -180,7 +180,7 @@ daemon.
 
 ```xml
 <plugin>
-  <groupId>ai.codriverlabs</groupId>
+  <groupId>cloud.plasticity</groupId>
   <artifactId>scaleout-build-maven-plugin</artifactId>
   <version>1.0.1</version>
   <executions>
@@ -217,7 +217,7 @@ Bind the proxy before the plugin and stop it afterwards:
 
 ```xml
 <plugin>
-  <groupId>ai.codriverlabs</groupId>
+  <groupId>cloud.plasticity</groupId>
   <artifactId>scaleout-build-maven-plugin</artifactId>
   <version>1.0.1</version>
   <executions>

@@ -311,8 +311,8 @@ the natural mistakes rather than unusual ones. Full report:
 
 ## Reference implementation
 
-- `scaleout-build-control-plane-api/src/main/java/ai/codriverlabs/scaleoutbuild/controlplane/api/client/SigV4RequestFilter.java`
-- `scaleout-build-control-plane-api/src/test/java/ai/codriverlabs/scaleoutbuild/controlplane/api/client/SigV4RequestFilterTest.java`
+- `scaleout-build-control-plane-api/src/main/java/cloud/plasticity/scaleoutbuild/controlplane/api/client/SigV4RequestFilter.java`
+- `scaleout-build-control-plane-api/src/test/java/cloud/plasticity/scaleoutbuild/controlplane/api/client/SigV4RequestFilterTest.java`
 
 Dependency scoping, so consumers are not forced into a JAX-RS or HTTP implementation:
 

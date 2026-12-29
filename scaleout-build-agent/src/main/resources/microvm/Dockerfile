@@ -48,9 +48,9 @@ EXPOSE 9000
 # building and running this image: `docker inspect` on the base image shows
 # ENTRYPOINT ["native-image"] with an empty CMD. A Dockerfile that only sets CMD (the first
 # version of this file) has that CMD appended as ARGUMENTS to the inherited ENTRYPOINT, so the
-# container actually ran `native-image -cp /home/quarkus/agent.jar java ai.codriverlabs...` --
+# container actually ran `native-image -cp /home/quarkus/agent.jar java cloud.plasticity...` --
 # nonsense arguments to native-image, not the agent at all. That silently produced no server on
 # port 9000, which is why the platform's /ready hook timed out after its 2-minute budget with no
 # agent-side log output to explain why (confirmed via CloudWatch: zero log events for the build,
 # because the agent process that would have logged anything never actually started).
-ENTRYPOINT ["java", "-cp", "/home/quarkus/agent.jar", "ai.codriverlabs.scaleoutbuild.build.agent.AgentHookServer"]
+ENTRYPOINT ["java", "-cp", "/home/quarkus/agent.jar", "cloud.plasticity.scaleoutbuild.build.agent.AgentHookServer"]

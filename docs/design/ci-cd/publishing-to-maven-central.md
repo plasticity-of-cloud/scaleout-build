@@ -60,7 +60,7 @@ release on a malformed `@link` inside a comment explaining why a timeout is 30 m
 ## Not done, and what each needs
 
 **Namespace verification.** The cheap part, because the coordinates already fit: `groupId` is
-`ai.codriverlabs`, which reverse-maps to `codriverlabs.ai`. Claim the namespace in the Central Portal and
+`cloud.plasticity`, which reverse-maps to `codriverlabs.ai`. Claim the namespace in the Central Portal and
 prove ownership with a DNS `TXT` record. No coordinate change, no consumer-visible rename — normally the
 expensive part of a Central migration and here it is free.
 

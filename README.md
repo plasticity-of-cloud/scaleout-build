@@ -7,7 +7,7 @@ Built with **Quarkus 3**, **GraalVM native image** (Java 25), **AWS CDK**, and *
 
 [![Release](https://img.shields.io/github/v/release/codriverlabs/scaleout-build?include_prereleases)](https://github.com/codriverlabs/scaleout-build/releases)
 [![Tests](https://img.shields.io/badge/tests-255%20passing-brightgreen)](.github/workflows/ci.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/ai.codriverlabs/scaleout-build-maven-plugin)](https://central.sonatype.com/artifact/ai.codriverlabs/scaleout-build-maven-plugin)
+[![Maven Central](https://img.shields.io/maven-central/v/cloud.plasticity/scaleout-build-maven-plugin)](https://central.sonatype.com/artifact/cloud.plasticity/scaleout-build-maven-plugin)
 [![License](https://img.shields.io/badge/license-ELv2-blue)](LICENSE)
 
 ---
@@ -108,6 +108,9 @@ deliberately — delete them by hand once you are sure.
 
 ---
 
+
+> **Migrating from 1.x?** Version 2.0 changes the Maven group ID and Java package root to
+> `cloud.plasticity`. See [the 2.0 migration guide](docs/MIGRATION_2.0_CLOUD_PLASTICITY.md).
 ## Quick Example
 
 ```bash

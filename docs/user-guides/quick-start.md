@@ -31,7 +31,7 @@ Get a two-architecture native build running in about 5 minutes.
 <build>
   <plugins>
     <plugin>
-      <groupId>ai.codriverlabs</groupId>
+      <groupId>cloud.plasticity</groupId>
       <artifactId>scaleout-build-maven-plugin</artifactId>
       <version><!-- 1.0.0  (or see releases for latest) --></version>
       <executions>

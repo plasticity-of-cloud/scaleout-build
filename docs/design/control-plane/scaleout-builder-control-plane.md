@@ -151,7 +151,7 @@ developers, and keeps the classpath upload cost near zero for unchanged dependen
   "buildSpec": {
     "buildKinds": ["native"],
     "architectures": ["x86_64", "arm64"],
-    "mainClass": "ai.codriverlabs.example.HelloNative",
+    "mainClass": "cloud.plasticity.example.HelloNative",
     "imageName": "hello-native",
     "nativeImageCommand": "native-image",
     "extraNativeImageArgs": ["-O2"],

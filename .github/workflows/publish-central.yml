@@ -1,0 +1,112 @@
+name: Publish Maven Central
+
+# Central publication is intentionally decoupled from a GitHub Packages release. It is irreversible:
+# a Central version cannot be replaced or removed. Dispatch only after cloud.plasticity has been
+# authorised in the Central Portal and the matching v* tag is already published to GitHub Packages.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing community release tag to publish to Maven Central (for example v2.0.1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  publish-central:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate release tag input
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$'; then
+            echo "::error::tag '$TAG' must be vX.Y.Z or vX.Y.Z-qualifier"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Confirm checkout is the requested tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          test "$(git describe --exact-match --tags HEAD)" = "$TAG"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # The Central deployment is built from the exact release tag. Maven Central cannot import a
+      # package from GitHub Packages directly; it needs freshly signed Maven artifacts. This
+      # preflight prevents publishing a tag that did not first complete the normal release flow.
+      - name: Confirm GitHub Packages release exists
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          curl --fail --silent --show-error --location \
+            --user "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
+            "https://maven.pkg.github.com/${GITHUB_REPOSITORY}/cloud/plasticity/scaleout-build-control-plane-client/${VERSION}/scaleout-build-control-plane-client-${VERSION}.pom" \
+            --output /dev/null
+
+      - name: Set version from tag
+        run: mvn -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Verify Central credentials are configured
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: |
+          test -n "$CENTRAL_TOKEN_USERNAME" || { echo '::error::CENTRAL_TOKEN_USERNAME is not configured'; exit 1; }
+          test -n "$CENTRAL_TOKEN_PASSWORD" || { echo '::error::CENTRAL_TOKEN_PASSWORD is not configured'; exit 1; }
+          test -n "$MAVEN_GPG_PRIVATE_KEY" || { echo '::error::MAVEN_GPG_PRIVATE_KEY is not configured'; exit 1; }
+
+      - name: Import GPG key
+        env:
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: |
+          printf '%s' "$MAVEN_GPG_PRIVATE_KEY" | base64 --decode | gpg --batch --import
+          gpg --list-secret-keys karol.piatek@codriverlabs.ai
+
+      - name: Write Maven Central credentials
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<EOF_SETTINGS
+          <settings><servers><server>
+            <id>central</id>
+            <username>${CENTRAL_TOKEN_USERNAME}</username>
+            <password>${CENTRAL_TOKEN_PASSWORD}</password>
+          </server></servers></settings>
+          EOF_SETTINGS
+
+      - name: Sign and publish the tagged release to Maven Central
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          mvn -B deploy -Prelease -DskipTests \
+            -pl .,scaleout-build-shared,scaleout-build-control-plane-api,scaleout-build-control-plane-client,scaleout-build-ecs,scaleout-build-maven-plugin
+
+      - name: Summarise
+        run: |
+          {
+            echo "### Published ${VERSION} to Maven Central"
+            echo
+            echo "Source tag: \`${{ inputs.tag }}\`"
+            echo "GitHub Packages was verified before Central deployment."
+          } >> "$GITHUB_STEP_SUMMARY"

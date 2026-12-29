@@ -31,5 +31,5 @@ The capability has two independently deployable modules:
 - `scaleout-build-docker-infra`: a standalone CDK stack. It is not part of the native-build control
   plane stack and is deployed only by operators who opt in.
 
-See [the deployed-AWS test coverage plan](../../design/microvm/docker-support/e2e-test-coverage/README.md)
+See [the deployed-AWS test coverage plan](../design/microvm/docker-support/e2e-test-coverage/README.md)
 for the qualification suite and automation entry points.

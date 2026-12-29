@@ -1,34 +1,26 @@
 # Publishing to Maven Central
 
-Status: **partially prepared.** The POM metadata and sources/javadoc jars are done. Namespace verification,
-GPG signing and the publisher-tier question are not, and the last of those may be a blocker.
+Status: **deferred to a manual release workflow.** Community release tags publish Maven artifacts to
+GitHub Packages automatically. Maven Central publication is intentionally a separate, manual action after
+the `cloud.plasticity` namespace and publisher account are authorised in the Central Portal.
 
-## Read this first: it probably needs a paid tier
+The `v2.0.0` Central deployment verified that signing, metadata, and credentials reach the Portal, but the
+Portal rejected every artifact with `Namespace is not allowed`. GitHub Packages publication succeeded and is
+the temporary source for the community, including Pro CI and local Pro development.
 
-Sonatype published [Clarifying Maven Central Publisher Tiers and Commercial
-Use](https://central.sonatype.org/news/20260908_publisher_tiers_commercial_use/) on 8 September 2026:
+## Manual Central publication
 
-> From October 1, 2026, Maven Central Publisher Pro is required if either of the following applies: […]
-> **Any artifact you publish has a commercial nature, regardless of your organization's publishing volume.**
-> An artifact has a commercial nature if it supports the adoption, integration, or operation of your
-> organization's commercial product or service. This can include […] **build tooling, developer tools**, and
-> other software distributed as part of a commercial offering.
+Run **Publish Maven Central** from the Actions tab and provide an existing release tag such as `v2.0.1`.
+The workflow:
 
-"Build tooling, developer tools" describes this plugin exactly. It is licensed ELv2, which reserves
-hosted-service rights, and it sits beside a `-pro` tier in the same portfolio. They also close the obvious
-escape: *"Remaining within the free volume thresholds does not create a volume-based exception for
-commercial-nature artifacts."*
+1. validates and checks out that exact immutable tag;
+2. verifies the matching `cloud.plasticity` client POM already exists in GitHub Packages;
+3. builds, signs, and deploys the Maven artifacts from that tag to Central.
 
-There is room to argue, and they say so:
-
-> Being maintained by a company does not automatically make an open-source project commercial in nature. The
-> relevant question is whether the artifact is part of a commercial product, service, or go-to-market motion.
-
-And publishers *"may request review of community artifacts that are not part of any commercial go-to-market
-activity on a per-artifact or per-group-ID basis."* That request is the route to free publishing, and it is a
-conversation with Sonatype rather than a configuration change.
-
-**Rate limiting began 1 October 2026.** Resolve the tier question before doing the remaining work, not after.
+Maven Central cannot import a GitHub Packages artifact directly. Its Portal needs a fresh, signed Maven
+bundle, so the workflow rebuilds the exact release tag rather than republishing a mutable main checkout. Do
+not dispatch it until the Central namespace is authorised and the Central/GPG repository secrets are
+configured. Central versions are immutable.
 
 ## Why bother at all
 
@@ -37,47 +29,20 @@ our own published `.pom` returns 401, the same URL with a token returns 302. Cen
 the entire benefit, and it is a real adoption barrier for a plugin: every consumer must configure
 `settings.xml` before their build resolves.
 
-## Done, on this branch
+## Central readiness and prerequisites
 
-Both items are worth having regardless of Central, which is why they landed first.
+**POM metadata, sources, javadocs, GPG signing, and Central Portal credentials** are configured and were
+exercised by the `v2.0.0` deployment attempt. The unresolved prerequisite is Central Portal authorisation
+for the `cloud.plasticity` namespace. Claim and verify it in the Portal before dispatching the manual
+workflow again.
 
-**Required POM metadata.** Central rejects a deployment missing `url`, `licenses`, `developers` or `scm`;
-`name` and `description` were already present on every module. Declared once on the parent so all four
-published modules inherit them. Verified in the effective POM, which is what validation reads — the installed
-child POMs do not repeat them, and do not need to.
+The project may also require a paid Central publisher tier because it is build tooling associated with a
+commercial offering. Resolve that with Sonatype before enabling Central publication. GitHub Packages remains
+the supported community source until then.
 
-Also added `organization` and `issueManagement`, which are not required but are free and show up in the
-metadata a consumer's IDE already downloaded.
+**Checksums** require no special configuration. Maven generates them during deployment.
 
-**Sources and javadoc jars.** Required for any packaging other than `pom`. Bound in the parent's `build` so
-every module gets them without opting in; the deployables `publish.yml` excludes build a few unused jars,
-which is cheaper than four copies of the configuration drifting apart. Verified non-empty: 22 and 73 entries
-for `shared`, 17 and 63 for the plugin. Build time went to ~29 s.
-
-`doclint` is off and `failOnError` is false. This codebase documents reasoning at length, and failing a
-release on a malformed `@link` inside a comment explaining why a timeout is 30 minutes is the wrong trade.
-
-## Not done, and what each needs
-
-**Namespace verification.** The cheap part, because the coordinates already fit: `groupId` is
-`cloud.plasticity`, which reverse-maps to `codriverlabs.ai`. Claim the namespace in the Central Portal and
-prove ownership with a DNS `TXT` record. No coordinate change, no consumer-visible rename — normally the
-expensive part of a Central migration and here it is free.
-
-**GPG signing.** Every deployed file needs a `.asc`. Needs a key generated, its public half pushed to a
-keyserver, and the private key plus passphrase as repository secrets. `maven-gpg-plugin` 3.2.8 is the current
-release (verified resolvable).
-
-Deliberately **not** added yet. Unexercised release configuration that looks ready is worse than none: it
-invites someone to assume signing works. Add it in the same change that first signs something.
-
-**Checksums** need nothing — Maven generates `.md5` and `.sha1` on deploy.
-
-**A `central-publishing-maven-plugin` deployment**, replacing or sitting beside the GitHub Packages deploy in
-`publish.yml`. Note Central is **immutable**: a published version cannot be deleted or replaced, so the first
-real deployment wants a throwaway patch version, the same way `v0.0.1-rc1` exercised `publish.yml`.
-
-## One thing worth checking if this proceeds
+## One thing worth checking before Central publication
 
 Central's requirements page says: *"We discourage the usage of `<repositories>` and `<pluginRepositories>`."*
 Our parent declares neither today, but the agent module and the example app reference repositories in places —

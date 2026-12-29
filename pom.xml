@@ -84,6 +84,8 @@
         <module>scaleout-build-mcp</module>
         <module>scaleout-build-maven-plugin</module>
         <module>scaleout-build-agent</module>
+        <module>scaleout-build-docker-session</module>
+        <module>scaleout-build-docker-infra</module>
     </modules>
 
     <properties>
@@ -109,6 +111,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <picocli.version>4.7.7</picocli.version>
         <graalvm.sdk.version>25.6.5.1</graalvm.sdk.version>
+        <java-websocket.version>1.6.1</java-websocket.version>
         <!--
             quarkus-mcp-server-stdio 2.x targets Quarkus 3 and references
             io.quarkus.jackson.ObjectMapperCustomizer, which Quarkus 4 removed. 3.0.0.Beta1 is
@@ -242,6 +245,11 @@
                 <groupId>org.graalvm.sdk</groupId>
                 <artifactId>nativeimage</artifactId>
                 <version>${graalvm.sdk.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.java-websocket</groupId>
+                <artifactId>Java-WebSocket</artifactId>
+                <version>${java-websocket.version}</version>
             </dependency>
 
             <dependency>

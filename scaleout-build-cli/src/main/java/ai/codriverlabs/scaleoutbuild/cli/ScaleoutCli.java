@@ -4,6 +4,7 @@
 package ai.codriverlabs.scaleoutbuild.cli;
 
 import ai.codriverlabs.scaleoutbuild.cli.command.BuildsCommand;
+import ai.codriverlabs.scaleoutbuild.cli.command.DockerCommand;
 import ai.codriverlabs.scaleoutbuild.cli.command.ImagesCommand;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClient;
 import ai.codriverlabs.scaleoutbuild.controlplane.api.client.ControlPlaneClientException;
@@ -37,7 +38,7 @@ import picocli.CommandLine.Option;
         name = "scaleout",
         description = "scaleout-build control plane CLI",
         version = "scaleout-build-cli 1.0.1",
-        subcommands = {BuildsCommand.class, ImagesCommand.class},
+        subcommands = {BuildsCommand.class, ImagesCommand.class, DockerCommand.class},
         mixinStandardHelpOptions = true)
 public class ScaleoutCli implements Callable<Integer> {
 
@@ -59,6 +60,10 @@ public class ScaleoutCli implements Callable<Integer> {
             description = "Print raw JSON without pretty-printing")
     boolean rawJson;
 
+    /** Region used for direct AWS SDK clients, including Docker-session Lambda invocation. */
+    public String regionName() {
+        return region;
+    }
     private ControlPlaneClient lazyClient;
 
     /**

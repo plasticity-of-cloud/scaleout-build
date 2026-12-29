@@ -55,3 +55,6 @@ scaleout-build-control-plane-infra/cdk.context.json
 # when run from there. Both are build output.
 /assets/
 /cdk.out/
+
+# Deployed Docker MicroVM end-to-end evidence
+/e2e-artifacts/

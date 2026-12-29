@@ -1,0 +1,68 @@
+name: Docker MicroVM E2E
+
+# Manual qualification for the deployed remote Docker capability. This creates billable MicroVMs,
+# a temporary ECR repository, IAM test roles, and a standalone CloudFormation stack.
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: AWS region
+        required: true
+        default: eu-west-1
+      max_seconds:
+        description: Maximum Docker session duration (120 during the abandonment case)
+        required: true
+        default: '600'
+      keep_stack:
+        description: Keep the CloudFormation stack after the run
+        type: boolean
+        default: false
+      run_iam_isolation:
+        description: Create and test the invoke-only caller role
+        type: boolean
+        default: true
+      run_abandonment:
+        description: Wait for an abandoned MicroVM to hit its maximum duration
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install CDK and zip
+        run: |
+          npm install -g aws-cdk@2
+          sudo apt-get update -qq && sudo apt-get install -y -qq zip
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ inputs.region }}
+      - name: Run deployed-AWS end-to-end coverage
+        env:
+          AWS_REGION: ${{ inputs.region }}
+          MAX_SECONDS: ${{ inputs.max_seconds }}
+          KEEP_STACK: ${{ inputs.keep_stack }}
+          RUN_IAM_ISOLATION: ${{ inputs.run_iam_isolation }}
+          RUN_ABANDONMENT: ${{ inputs.run_abandonment }}
+        run: ./scripts/e2e/docker-microvm-e2e.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: docker-microvm-e2e-${{ github.run_id }}
+          path: e2e-artifacts/
+          retention-days: 14

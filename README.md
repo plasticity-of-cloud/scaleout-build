@@ -52,6 +52,8 @@ complete in five to nine minutes each, running concurrently.
 | `scaleout-build-control-plane-client` | Shared HTTP client for the control plane, used by the Maven plugin, the CLI, and the MCP server |
 | `scaleout-build-ecs` | ECS orchestration, S3 staging, native-image input planning |
 | `scaleout-build-control-plane-reaper` | Scheduled Lambda that stops the tasks of builds whose client died |
+| `scaleout-build-docker-session` | IAM-invoked Lambda and MicroVM image that provide isolated remote Docker daemon sessions |
+| `scaleout-build-docker-infra` | Standalone CDK stack for the Docker MicroVM session capability |
 | `scaleout-build-control-plane-infra` | AWS CDK app provisioning the control plane and its ECS data plane as one stack |
 | `scaleout-build-shared` | Build matrix types, staging layout, native-image executor |
 
@@ -212,6 +214,9 @@ breaking it caused a real bug.
 | [Quick Start](docs/user-guides/quick-start.md) | Two-architecture native build in 5 minutes |
 | [Framework Support](docs/user-guides/frameworks.md) | Quarkus, Spring Boot AOT, Helidon, plain GraalVM |
 | [Agent Sandboxes](docs/user-guides/agent-sandboxes.md) | Running where you cannot choose the CPU architecture |
+| [Remote Docker MicroVM Sessions](docs/user-guides/docker-microvm-sessions.md) | Overview of isolated remote Docker sessions |
+| [Docker MicroVM PlatformOps Guide](docs/user-guides/platformops/docker-microvm-sessions.md) | Deploy, secure, operate, upgrade, and troubleshoot Docker sessions |
+| [Docker MicroVM End-User Guide](docs/user-guides/end-users/docker-microvm-sessions.md) | Build and push images remotely from the CLI or Maven |
 | [Configuration Reference](docs/user-guides/configuration.md) | All 16 properties, and how a build is bounded |
 | [Troubleshooting](docs/user-guides/troubleshooting.md) | Symptom, cause, fix |
 | [Cost Analysis](docs/COST_ANALYSIS.md) | Measured per-build cost, and comparison against always-on machines |

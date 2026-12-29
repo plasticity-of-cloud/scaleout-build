@@ -214,7 +214,9 @@ breaking it caused a real bug.
 | [Quick Start](docs/user-guides/quick-start.md) | Two-architecture native build in 5 minutes |
 | [Framework Support](docs/user-guides/frameworks.md) | Quarkus, Spring Boot AOT, Helidon, plain GraalVM |
 | [Agent Sandboxes](docs/user-guides/agent-sandboxes.md) | Running where you cannot choose the CPU architecture |
-| [Remote Docker MicroVM Sessions](docs/user-guides/docker-microvm-sessions.md) | Run Docker builds on a dedicated Lambda MicroVM without a local daemon or public Docker endpoint |
+| [Remote Docker MicroVM Sessions](docs/user-guides/docker-microvm-sessions.md) | Overview of isolated remote Docker sessions |
+| [Docker MicroVM PlatformOps Guide](docs/user-guides/platformops/docker-microvm-sessions.md) | Deploy, secure, operate, upgrade, and troubleshoot Docker sessions |
+| [Docker MicroVM End-User Guide](docs/user-guides/end-users/docker-microvm-sessions.md) | Build and push images remotely from the CLI or Maven |
 | [Configuration Reference](docs/user-guides/configuration.md) | All 16 properties, and how a build is bounded |
 | [Troubleshooting](docs/user-guides/troubleshooting.md) | Symptom, cause, fix |
 | [Cost Analysis](docs/COST_ANALYSIS.md) | Measured per-build cost, and comparison against always-on machines |

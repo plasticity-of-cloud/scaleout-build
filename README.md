@@ -216,7 +216,7 @@ breaking it caused a real bug.
 | [Agent Sandboxes](docs/user-guides/agent-sandboxes.md) | Running where you cannot choose the CPU architecture |
 | [Remote Docker MicroVM Sessions](docs/user-guides/docker-microvm-sessions.md) | Overview of isolated remote Docker sessions |
 | [Docker MicroVM PlatformOps Guide](docs/user-guides/platformops/docker-microvm-sessions.md) | Deploy, secure, operate, upgrade, and troubleshoot Docker sessions |
-| [Docker MicroVM End-User Guide](docs/user-guides/end-users/docker-microvm-sessions.md) | Build and push images remotely from the CLI or Maven |
+| [Kiro Cloud VPC Connectivity](docs/user-guides/platformops/kiro-cloud-vpc-connectivity.md) | Let Kiro Cloud sessions reach Docker MicroVMs and private VPC resources || [Docker MicroVM End-User Guide](docs/user-guides/end-users/docker-microvm-sessions.md) | Build and push images remotely from the CLI or Maven |
 | [Configuration Reference](docs/user-guides/configuration.md) | All 16 properties, and how a build is bounded |
 | [Troubleshooting](docs/user-guides/troubleshooting.md) | Symptom, cause, fix |
 | [Cost Analysis](docs/COST_ANALYSIS.md) | Measured per-build cost, and comparison against always-on machines |

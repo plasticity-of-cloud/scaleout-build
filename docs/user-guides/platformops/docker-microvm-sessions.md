@@ -324,6 +324,13 @@ The E2E script covers DMS-E2E-01 through DMS-E2E-07, DMS-E2E-09, and DMS-E2E-11.
 (DMS-E2E-12) need environment-specific qualification. See
 [the full coverage plan](../../design/microvm/docker-support/e2e-test-coverage/README.md).
 
+## Kiro Cloud private networking
+
+For Kiro Web/Kiro Cloud sessions that must reach the Docker session Lambda and MicroVM ingress
+through a customer VPC, see [Kiro Cloud VPC connectivity](kiro-cloud-vpc-connectivity.md). It
+covers Kiro VPC connections, Lambda and Lambda MicroVM interface endpoints, endpoint policies,
+VPC egress connectors, and direct VPC peering routes.
+
 ## 14. Cost and capacity notes
 
 - MicroVM compute is billed for its configured memory/vCPU while running, including idle time until

@@ -4,9 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>ai.codriverlabs</groupId>
+        <groupId>cloud.plasticity</groupId>
         <artifactId>scaleout-build-parent</artifactId>
-        <version>1.0.1</version>
+        <version>2.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>scaleout-build-docker-infra</artifactId>
@@ -41,7 +41,7 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>ai.codriverlabs.scaleoutbuild.docker.infra.DockerMicrovmInfraApp</mainClass>
+                    <mainClass>cloud.plasticity.scaleoutbuild.docker.infra.DockerMicrovmInfraApp</mainClass>
                     <classpathScope>compile</classpathScope>
                 </configuration>
             </plugin>

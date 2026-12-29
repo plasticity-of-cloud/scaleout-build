@@ -8,9 +8,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>ai.codriverlabs</groupId>
+        <groupId>cloud.plasticity</groupId>
         <artifactId>scaleout-build-parent</artifactId>
-        <version>1.0.1</version>
+        <version>2.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>scaleout-build-maven-plugin</artifactId>
@@ -29,7 +29,7 @@
 
     <dependencies>
         <dependency>
-            <groupId>ai.codriverlabs</groupId>
+            <groupId>cloud.plasticity</groupId>
             <artifactId>scaleout-build-control-plane-api</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -41,17 +41,17 @@
           package-private ControlPlaneClient signed requests itself.
         -->
         <dependency>
-            <groupId>ai.codriverlabs</groupId>
+            <groupId>cloud.plasticity</groupId>
             <artifactId>scaleout-build-control-plane-client</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>ai.codriverlabs</groupId>
+            <groupId>cloud.plasticity</groupId>
             <artifactId>scaleout-build-ecs</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>ai.codriverlabs</groupId>
+            <groupId>cloud.plasticity</groupId>
             <artifactId>scaleout-build-shared</artifactId>
         </dependency>
 

@@ -279,7 +279,7 @@ cat > "$WORK/maven/pom.xml" <<XML
   <modelVersion>4.0.0</modelVersion>
   <groupId>e2e</groupId><artifactId>docker-maven</artifactId><version>1</version>
   <build><plugins><plugin>
-    <groupId>ai.codriverlabs</groupId><artifactId>scaleout-build-maven-plugin</artifactId><version>1.0.1</version>
+    <groupId>cloud.plasticity</groupId><artifactId>scaleout-build-maven-plugin</artifactId><version>1.0.1</version>
     <executions><execution><goals><goal>docker-build</goal></goals></execution></executions>
     <configuration>
       <functionArn>$FUNCTION_ARN</functionArn><region>$REGION</region>

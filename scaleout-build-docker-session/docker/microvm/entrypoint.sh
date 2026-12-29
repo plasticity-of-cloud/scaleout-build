@@ -27,7 +27,7 @@ done
 docker info >/dev/null 2>&1 || { echo "dockerd did not become ready" >&2; exit 1; }
 
 java -cp /opt/scaleout-docker/docker-session.jar \
-  ai.codriverlabs.scaleoutbuild.dockersession.DockerWebSocketBridge 8080 /var/run/docker.sock &
+  cloud.plasticity.scaleoutbuild.dockersession.DockerWebSocketBridge 8080 /var/run/docker.sock &
 bridge_pid=$!
 
 for _ in $(seq 1 50); do
@@ -42,4 +42,4 @@ for _ in $(seq 1 50); do
 done
 
 exec java -cp /opt/scaleout-docker/docker-session.jar \
-  ai.codriverlabs.scaleoutbuild.dockersession.DockerMicrovmHookServer 9000
+  cloud.plasticity.scaleoutbuild.dockersession.DockerMicrovmHookServer 9000

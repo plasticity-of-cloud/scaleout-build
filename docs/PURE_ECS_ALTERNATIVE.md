@@ -117,7 +117,7 @@ already covered above, there is no remaining gap for the agent's actual usage.
 launch types above — not a fourth staging *mechanism* tied to a launch type, but a way to skip
 mount infrastructure altogether, on any of the three. When set, the agent downloads its staged
 inputs and uploads produced artifacts itself, via plain `GetObject`/`PutObject`/`ListObjectsV2`
-calls against `SCALEOUT_BUILD_S3_BUCKET` (see `ai.codriverlabs.scaleoutbuild.build.agent.S3Io`), instead
+calls against `SCALEOUT_BUILD_S3_BUCKET` (see `cloud.plasticity.scaleoutbuild.build.agent.S3Io`), instead
 of reading/writing through the S3 Files or Mountpoint mount the launch type would otherwise need.
 `BuildEnvironment`/`NativeImageBuildExecutor` are completely unaware of the difference — the agent
 downloads inputs to a synthetic local "mount root" under ephemeral storage first, runs the exact

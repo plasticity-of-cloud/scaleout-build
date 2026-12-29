@@ -8,9 +8,9 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>ai.codriverlabs</groupId>
+        <groupId>cloud.plasticity</groupId>
         <artifactId>scaleout-build-parent</artifactId>
-        <version>1.0.1</version>
+        <version>2.0.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>scaleout-build-control-plane-infra</artifactId>
@@ -53,7 +53,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>
-                        ai.codriverlabs.scaleoutbuild.controlplane.infra.ControlPlaneInfraApp
+                        cloud.plasticity.scaleoutbuild.controlplane.infra.ControlPlaneInfraApp
                     </mainClass>
                     <classpathScope>compile</classpathScope>
                 </configuration>

@@ -272,7 +272,7 @@ separate, deliberate act.
 
 First general availability release. The pipeline and installer are end-to-end verified:
 
-- Maven Central (no auth): `ai.codriverlabs:scaleout-build-maven-plugin:1.0.1`
+- Maven Central (no auth): `cloud.plasticity:scaleout-build-maven-plugin:1.0.1`
 - Installer image (multi-arch, any region): `ghcr.io/codriverlabs/scaleout-build/installer:1.0.1`
 - Agent image: `ghcr.io/codriverlabs/scaleout-build/scaleout-build-agent:1.0.1`
 - Verified frameworks: Quarkus 3.39.4, Spring Boot 4.1.0 — both arches

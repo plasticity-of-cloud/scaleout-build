@@ -6,6 +6,7 @@ import cloud.plasticity.scaleoutbuild.dockersession.controlplane.config.DockerCo
 import cloud.plasticity.scaleoutbuild.dockersession.controlplane.resource.DockerLeaseResponse;
 import cloud.plasticity.scaleoutbuild.dockersession.runtime.DockerLeaseRuntime;
 import cloud.plasticity.scaleoutbuild.dockersession.runtime.DockerLeaseRuntimeSettings;
+import cloud.plasticity.scaleoutbuild.dockersession.runtime.DynamoDbDockerLeaseStore;
 import cloud.plasticity.scaleoutbuild.dockersession.runtime.DockerLeaseRuntimeView;
 import cloud.plasticity.scaleoutbuild.dockersession.spi.DefaultDockerLeasePolicy;
 import cloud.plasticity.scaleoutbuild.dockersession.spi.DockerLeaseSubject;
@@ -23,7 +24,8 @@ public class CommunityDockerLeaseService {
     @Inject
     public CommunityDockerLeaseService(DockerControlPlaneConfig config) {
         this(new DockerLeaseRuntime(settings(config),
-                DynamoDbClient.builder().httpClient(UrlConnectionHttpClient.create()).build(),
+                new DynamoDbDockerLeaseStore(DynamoDbClient.builder().httpClient(UrlConnectionHttpClient.create()).build(),
+                        config.sessionsTable()),
                 LambdaMicrovmsClient.builder().httpClient(UrlConnectionHttpClient.create()).build(),
                 new DefaultDockerLeasePolicy()));
     }

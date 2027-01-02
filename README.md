@@ -5,7 +5,7 @@ from your normal `mvn package` — no local toolchain, no build machines to main
 
 Built with **Quarkus 3**, **GraalVM native image** (Java 25), **AWS CDK**, and **Mandrel**.
 
-[![Release](https://img.shields.io/github/v/release/codriverlabs/scaleout-build?include_prereleases)](https://github.com/codriverlabs/scaleout-build/releases)
+[![Release](https://img.shields.io/github/v/release/plasticity-of-cloud/scaleout-build?include_prereleases)](https://github.com/plasticity-of-cloud/scaleout-build/releases)
 [![Tests](https://img.shields.io/badge/tests-255%20passing-brightgreen)](.github/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/cloud.plasticity/scaleout-build-maven-plugin)](https://central.sonatype.com/artifact/cloud.plasticity/scaleout-build-maven-plugin)
 [![License](https://img.shields.io/badge/license-ELv2-blue)](LICENSE)
@@ -52,8 +52,10 @@ complete in five to nine minutes each, running concurrently.
 | `scaleout-build-control-plane-client` | Shared HTTP client for the control plane, used by the Maven plugin, the CLI, and the MCP server |
 | `scaleout-build-ecs` | ECS orchestration, S3 staging, native-image input planning |
 | `scaleout-build-control-plane-reaper` | Scheduled Lambda that stops the tasks of builds whose client died |
-| `scaleout-build-docker-session` | IAM-invoked Lambda and MicroVM image that provide isolated remote Docker daemon sessions |
-| `scaleout-build-docker-infra` | Standalone CDK stack for the Docker MicroVM session capability |
+| `scaleout-build-docker-session` | Legacy IAM-invoked Lambda and MicroVM image for compatibility during Docker session migration |
+| `scaleout-build-docker-session-spi` | Published Docker lease-policy contracts and conservative community defaults |
+| `scaleout-build-docker-session-control-plane` | Quarkus Docker lease API behind an `AWS_IAM` Function URL and Lambda Web Adapter |
+| `scaleout-build-docker-infra` | Standalone CDK stack for legacy and authenticated Docker MicroVM control planes |
 | `scaleout-build-control-plane-infra` | AWS CDK app provisioning the control plane and its ECS data plane as one stack |
 | `scaleout-build-shared` | Build matrix types, staging layout, native-image executor |
 
@@ -72,7 +74,7 @@ docker run --rm -it \
   -v ~/.aws:/root/.aws:ro \
   -e AWS_PROFILE=${AWS_PROFILE:-default} \
   -e AWS_REGION=eu-west-1 \
-  ghcr.io/codriverlabs/scaleout-build/installer:latest \   # or :1.0.0
+  ghcr.io/plasticity-of-cloud/scaleout-build/installer:latest \   # or :1.0.0
   --region eu-west-1 --yes
 ```
 
@@ -81,7 +83,7 @@ No Node, no CDK, no AWS CLI on your machine — everything is inside the image.
 **Option B — tarball (lighter download, ~40 MB):**
 
 ```bash
-curl -fsSL -O https://github.com/codriverlabs/scaleout-build/releases/latest/download/scaleout-build-installer-<version>.tar.gz
+curl -fsSL -O https://github.com/plasticity-of-cloud/scaleout-build/releases/latest/download/scaleout-build-installer-<version>.tar.gz
 tar xzf scaleout-build-installer-<version>.tar.gz
 cd scaleout-build-installer-<version>
 ./install.sh --region eu-west-1
@@ -161,11 +163,11 @@ the components have different delivery constraints.
 
 | Artifact | Published to | How it reaches your account |
 |---|---|---|
-| **Build agent** — Mandrel toolchain, multi-arch | `ghcr.io/codriverlabs/scaleout-build/scaleout-build-agent:<version>` | `install.sh` copies it **ghcr.io → your private ECR**, registry to registry, no local pull |
+| **Build agent** — Mandrel toolchain, multi-arch | `ghcr.io/plasticity-of-cloud/scaleout-build/scaleout-build-agent:<version>` | `install.sh` copies it **ghcr.io → your private ECR**, registry to registry, no local pull |
 | **Control-plane Lambda** — native `arm64` **zip**, 256 MB | in the installer tarball, and standalone on the release | `cdk deploy` uploads it to the CDK bootstrap S3 bucket |
 | **Reaper Lambda** — JVM **jar** | same | same |
 | **Installer** — pre-synthesized CDK app + `install.sh` | GitHub Release asset | `curl`, `tar`, `./install.sh` |
-| **Maven artifacts** — plugin, API, client, shared, ECS | **GitHub Packages** now; Maven Central after explicit manual publication | `mvn` from a developer machine or CI with GitHub Packages credentials; Central will later require no token |
+| **Maven artifacts** — plugin, API, client, shared, ECS, Docker lease SPI | **GitHub Packages** now; Maven Central after explicit manual publication | `mvn` from a developer machine or CI with GitHub Packages credentials; Central will later require no token |
 
 **An image for the agent and zips for the Lambdas** is forced rather than stylistic. Lambda
 [cannot pull container images from anywhere but ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/migrate-from-third-party.html),

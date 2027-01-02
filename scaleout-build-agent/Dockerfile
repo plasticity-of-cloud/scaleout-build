@@ -1,4 +1,4 @@
-# Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+# Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
 #
 # Container agent image: the unmodified Quarkus/Red Hat Mandrel builder image with only an
 # entrypoint override and the agent jar added. No custom build step runs inside this image — the

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+# Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
 #
 # Lambda handler for JVM mode on a managed runtime.
 #

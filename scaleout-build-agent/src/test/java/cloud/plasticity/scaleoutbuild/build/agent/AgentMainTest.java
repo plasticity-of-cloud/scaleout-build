@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
 package cloud.plasticity.scaleoutbuild.build.agent;
 
@@ -82,6 +82,7 @@ class AgentMainTest {
                 AgentConfig.ENV_BUILD_KIND, "native-pgo-instrument",
                 AgentConfig.ENV_ARCH, HOST.name(),
                 AgentConfig.ENV_STAGING_RELATIVE_PATH, stagingRelativePath,
+                AgentConfig.ENV_EXPECTED_ARTIFACTS, "app",
                 AgentConfig.ENV_NATIVE_IMAGE, fakeNativeImage.toString()));
 
         int exitCode = AgentMain.run(config, BuildLog.discarding());

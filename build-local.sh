@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+# Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
 #
 # Builds the scaleout-build-agent image locally with docker buildx, using
 # scaleout-build-agent/Dockerfile (the same Dockerfile the CI workflow builds from — see

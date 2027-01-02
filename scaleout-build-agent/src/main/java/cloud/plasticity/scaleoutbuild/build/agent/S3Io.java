@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
 package cloud.plasticity.scaleoutbuild.build.agent;
 

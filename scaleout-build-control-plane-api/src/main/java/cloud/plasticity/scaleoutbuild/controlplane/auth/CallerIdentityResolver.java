@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
 package cloud.plasticity.scaleoutbuild.controlplane.auth;
 
@@ -76,7 +76,7 @@ public final class CallerIdentityResolver {
      *
      * @throws UnauthenticatedException if the payload is absent, malformed, or carries no verified
      *         caller ARN. Never returns an anonymous identity — see the class javadoc of
-     *         {@link CallerIdentityFilter} for why that must fail closed.
+     *         the fail-closed caller-identity filter for why that must fail closed.
      */
     public CallerIdentity resolve(String requestContextJson) throws UnauthenticatedException {
         if (requestContextJson == null || requestContextJson.isBlank()) {

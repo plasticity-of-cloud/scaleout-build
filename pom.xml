@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ~ Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+  ~ Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
   -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -9,7 +9,7 @@
 
     <groupId>cloud.plasticity</groupId>
     <artifactId>scaleout-build-parent</artifactId>
-    <version>2.1.0-SNAPSHOT</version>
+    <version>2.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Scaleout Build (parent)</name>
@@ -19,7 +19,7 @@
         architecture, one worker per matrix cell.
     </description>
 
-    <url>https://github.com/codriverlabs/scaleout-build</url>
+    <url>https://github.com/plasticity-of-cloud/scaleout-build</url>
 
     <!--
         Required by Maven Central, which rejects a deployment missing any of url, licenses, developers
@@ -33,7 +33,7 @@
     <licenses>
         <license>
             <name>Elastic License 2.0 (ELv2)</name>
-            <url>https://github.com/codriverlabs/scaleout-build/blob/main/LICENSE</url>
+            <url>https://github.com/plasticity-of-cloud/scaleout-build/blob/main/LICENSE</url>
             <distribution>repo</distribution>
             <!--
                 Not OSI-approved, which Central permits: it requires a declared licence, not an
@@ -47,29 +47,29 @@
     </licenses>
 
     <organization>
-        <name>CoDriver Labs</name>
-        <url>https://codriverlabs.ai</url>
+        <name>Plasticity.Cloud Limited</name>
+        <url>https://plasticity.cloud</url>
     </organization>
 
     <developers>
         <developer>
-            <name>CoDriver Labs</name>
-            <email>support@codriverlabs.ai</email>
-            <organization>CoDriver Labs</organization>
-            <organizationUrl>https://codriverlabs.ai</organizationUrl>
+            <name>Plasticity.Cloud Limited</name>
+            <email>ecosystem@plasticity.cloud</email>
+            <organization>Plasticity.Cloud Limited</organization>
+            <organizationUrl>https://plasticity.cloud</organizationUrl>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/codriverlabs/scaleout-build.git</connection>
-        <developerConnection>scm:git:ssh://git@github.com/codriverlabs/scaleout-build.git</developerConnection>
-        <url>https://github.com/codriverlabs/scaleout-build</url>
+        <connection>scm:git:https://github.com/plasticity-of-cloud/scaleout-build.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/plasticity-of-cloud/scaleout-build.git</developerConnection>
+        <url>https://github.com/plasticity-of-cloud/scaleout-build</url>
         <tag>HEAD</tag>
     </scm>
 
     <issueManagement>
         <system>GitHub Issues</system>
-        <url>https://github.com/codriverlabs/scaleout-build/issues</url>
+        <url>https://github.com/plasticity-of-cloud/scaleout-build/issues</url>
     </issueManagement>
 
     <modules>
@@ -85,6 +85,8 @@
         <module>scaleout-build-maven-plugin</module>
         <module>scaleout-build-agent</module>
         <module>scaleout-build-docker-session</module>
+        <module>scaleout-build-docker-session-spi</module>
+        <module>scaleout-build-docker-session-control-plane</module>
         <module>scaleout-build-docker-infra</module>
     </modules>
 

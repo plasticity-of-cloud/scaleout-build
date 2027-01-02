@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright © 2027 Plasticity.Cloud Limited. All rights reserved. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>cloud.plasticity</groupId>
+        <artifactId>scaleout-build-parent</artifactId>
+        <version>2.3.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>scaleout-build-docker-session-runtime</artifactId>
+    <name>Scaleout Build (Docker session runtime)</name>
+    <description>Framework-neutral Docker MicroVM lease lifecycle runtime for community and Pro control planes.</description>
+
+    <dependencies>
+        <dependency><groupId>cloud.plasticity</groupId><artifactId>scaleout-build-docker-session-spi</artifactId><version>${project.version}</version></dependency>
+        <dependency><groupId>software.amazon.awssdk</groupId><artifactId>dynamodb</artifactId></dependency>
+        <dependency><groupId>software.amazon.awssdk</groupId><artifactId>lambdamicrovms</artifactId></dependency>
+        <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope></dependency>
+    </dependencies>
+</project>

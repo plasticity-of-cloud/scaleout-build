@@ -71,8 +71,8 @@ jobs:
       - name: Build and test
         run: mvn -B clean verify
 
-      # Only what a consumer resolves: the plugin, the five libraries it needs at runtime, and the root
-      # pom -- which is the parent every published module inherits from, so omitting it would make all six
+      # Only what a consumer resolves: the plugin, the six libraries it needs at runtime, and the root
+      # pom -- which is the parent every published module inherits from, so omitting it would make all seven
       # unresolvable. The deployables (service, reaper, CDK app, agent) are excluded; they are deployed
       # from source, not consumed as artifacts.
       - name: Publish to GitHub Packages
@@ -80,7 +80,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mvn -B deploy -DskipTests \
-            -pl .,scaleout-build-shared,scaleout-build-control-plane-api,scaleout-build-control-plane-client,scaleout-build-ecs,scaleout-build-docker-session-spi,scaleout-build-maven-plugin \
+            -pl .,scaleout-build-shared,scaleout-build-control-plane-api,scaleout-build-control-plane-client,scaleout-build-ecs,scaleout-build-docker-session-spi,scaleout-build-docker-session-runtime,scaleout-build-maven-plugin \
             -DaltDeploymentRepository=github::default::https://maven.pkg.github.com/${{ github.repository }}
 
       - name: Summarise

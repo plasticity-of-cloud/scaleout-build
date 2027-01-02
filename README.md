@@ -54,6 +54,7 @@ complete in five to nine minutes each, running concurrently.
 | `scaleout-build-control-plane-reaper` | Scheduled Lambda that stops the tasks of builds whose client died |
 | `scaleout-build-docker-session` | Legacy IAM-invoked Lambda and MicroVM image for compatibility during Docker session migration |
 | `scaleout-build-docker-session-spi` | Published Docker lease-policy contracts and conservative community defaults |
+| `scaleout-build-docker-session-runtime` | Framework-neutral, policy-driven MicroVM lease lifecycle used by community and Pro control planes |
 | `scaleout-build-docker-session-control-plane` | Quarkus Docker lease API behind an `AWS_IAM` Function URL and Lambda Web Adapter |
 | `scaleout-build-docker-infra` | Standalone CDK stack for legacy and authenticated Docker MicroVM control planes |
 | `scaleout-build-control-plane-infra` | AWS CDK app provisioning the control plane and its ECS data plane as one stack |
@@ -167,7 +168,7 @@ the components have different delivery constraints.
 | **Control-plane Lambda** — native `arm64` **zip**, 256 MB | in the installer tarball, and standalone on the release | `cdk deploy` uploads it to the CDK bootstrap S3 bucket |
 | **Reaper Lambda** — JVM **jar** | same | same |
 | **Installer** — pre-synthesized CDK app + `install.sh` | GitHub Release asset | `curl`, `tar`, `./install.sh` |
-| **Maven artifacts** — plugin, API, client, shared, ECS, Docker lease SPI | **GitHub Packages** now; Maven Central after explicit manual publication | `mvn` from a developer machine or CI with GitHub Packages credentials; Central will later require no token |
+| **Maven artifacts** — plugin, API, client, shared, ECS, Docker lease SPI, Docker lease runtime | **GitHub Packages** now; Maven Central after explicit manual publication | `mvn` from a developer machine or CI with GitHub Packages credentials; Central will later require no token |
 
 **An image for the agent and zips for the Lambdas** is forced rather than stylistic. Lambda
 [cannot pull container images from anywhere but ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/migrate-from-third-party.html),

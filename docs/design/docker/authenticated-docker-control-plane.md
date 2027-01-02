@@ -45,8 +45,21 @@ CDI, persistence, or Marketplace dependencies. It publishes:
 - `DefaultDockerLeasePolicy`, which allows only `default`, applies a one-minute retention, and
   permits resume only for the lease owner.
 
-The Pro deployment replaces the default through CDI at priority 100. It must not fork the transport
-or allow the client to select a policy.
+`cloud.plasticity:scaleout-build-docker-session-runtime` contains the policy-driven MicroVM lease
+lifecycle. It is framework-neutral: a control plane supplies verified `DockerLeaseSubject` values, a
+`DockerLeasePolicy`, and a `DockerLeaseStore`. Both the community and Pro Quarkus control planes use
+this runtime rather than copying lifecycle code.
+
+`DockerLeaseStore` is a deliberately narrow Community SPI. It reads, creates, and versionally replaces
+only the generic `DockerLease` lifecycle record. The runtime ships `DynamoDbDockerLeaseStore` as the
+Community default. A Pro deployment can provide its own implementation to atomically reserve capacity
+and retain its own records, but the Community contract does not contain Pro fields or rules. Organization
+mapping, entitlements, named-lease authorization, quota indexes, audit data, metering, and retention
+policy remain Pro concerns. The default record persists `createdAt` and the verified lease subject so a
+durable resume decision receives the original lease state rather than reconstructed placeholder data.
+
+The Pro deployment replaces the default policy and store through CDI at priority 100. It must not fork
+the transport or allow the client to select a policy.
 
 ## HTTP API migration
 

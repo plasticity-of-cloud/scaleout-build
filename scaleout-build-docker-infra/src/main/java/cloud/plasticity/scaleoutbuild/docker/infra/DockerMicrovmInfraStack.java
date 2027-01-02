@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
 package cloud.plasticity.scaleoutbuild.docker.infra;
 
@@ -23,6 +23,11 @@ import software.amazon.awscdk.services.iam.ServicePrincipal;
 import software.amazon.awscdk.services.lambda.Architecture;
 import software.amazon.awscdk.services.lambda.Code;
 import software.amazon.awscdk.services.lambda.Function;
+import software.amazon.awscdk.services.lambda.FunctionUrl;
+import software.amazon.awscdk.services.lambda.FunctionUrlAuthType;
+import software.amazon.awscdk.services.lambda.FunctionUrlOptions;
+import software.amazon.awscdk.services.lambda.InvokeMode;
+import software.amazon.awscdk.services.lambda.LayerVersion;
 import software.amazon.awscdk.services.lambda.Runtime;
 import software.amazon.awscdk.services.logs.LogGroup;
 import software.amazon.awscdk.services.logs.RetentionDays;
@@ -46,6 +51,8 @@ import software.constructs.Construct;
 public final class DockerMicrovmInfraStack extends Stack {
 
     private static final String NAME = "scaleout-build-docker";
+    private static final String LWA_LAYER_ACCOUNT = "753240598075";
+    private static final String LWA_LAYER_VERSION = "30"; // v1.1.0; shared with the main control plane
 
     public DockerMicrovmInfraStack(Construct scope, String id, StackProps properties) {
         super(scope, id, properties);
@@ -153,8 +160,47 @@ public final class DockerMicrovmInfraStack extends Stack {
                         "SCALEOUT_DOCKER_MICROVM_LOG_GROUP", logGroup.getLogGroupName(),
                         "SCALEOUT_DOCKER_SESSION_MAX_SECONDS", Integer.toString(maximumSeconds)))
                 .build();
+
+        String controlPlaneZip = contextOrDefault("dockerControlPlaneZip",
+                "../scaleout-build-docker-session-control-plane/target/docker-control-plane-jvm.zip");
+        String lwaLayerArn = String.format("arn:aws:lambda:%s:%s:layer:LambdaAdapterLayerArm64:%s",
+                getRegion(), LWA_LAYER_ACCOUNT, LWA_LAYER_VERSION);
+        Function controlPlane = Function.Builder.create(this, "DockerControlPlaneFunction")
+                .functionName(NAME + "-control-plane")
+                .runtime(Runtime.JAVA_25)
+                .architecture(Architecture.ARM_64)
+                .handler("run.sh")
+                .code(Code.fromAsset(controlPlaneZip))
+                .layers(List.of(LayerVersion.fromLayerVersionArn(this, "DockerControlPlaneWebAdapter", lwaLayerArn)))
+                .memorySize(512)
+                .timeout(Duration.seconds(60))
+                .role(sessionRole)
+                .logGroup(logGroup)
+                .environment(Map.ofEntries(
+                        Map.entry("SCALEOUT_DOCKER_SESSION_TABLE", sessions.getTableName()),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_IMAGE_ARN", imageArn),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_IMAGE_VERSION", imageVersion),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_EXECUTION_ROLE_ARN", executionRole.getRoleArn()),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_HTTP_INGRESS_ARN", ingressConnectorArn),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_VPC_EGRESS_CONNECTOR_ARN", egressConnectorArn),
+                        Map.entry("SCALEOUT_DOCKER_MICROVM_LOG_GROUP", logGroup.getLogGroupName()),
+                        Map.entry("SCALEOUT_DOCKER_IDLE_SUSPEND_SECONDS", "60"),
+                        Map.entry("SCALEOUT_DOCKER_SUSPENDED_RETENTION_SECONDS", "60"),
+                        Map.entry("SCALEOUT_DOCKER_MAXIMUM_LIFETIME_SECONDS", "28800"),
+                        Map.entry("AWS_LWA_INVOKE_MODE", "response_stream"),
+                        Map.entry("AWS_LAMBDA_EXEC_WRAPPER", "/opt/bootstrap"),
+                        Map.entry("READINESS_CHECK_PATH", "/q/health/ready"),
+                        Map.entry("PORT", "8080")))
+                .build();
+        FunctionUrl controlPlaneUrl = controlPlane.addFunctionUrl(FunctionUrlOptions.builder()
+                .authType(FunctionUrlAuthType.AWS_IAM)
+                .invokeMode(InvokeMode.RESPONSE_STREAM)
+                .build());
+
         output("DockerSessionFunctionArn", sessionFunction.getFunctionArn(),
-                "Grant callers lambda:InvokeFunction on this IAM-only function");
+                "Deprecated direct-invocation endpoint; grant callers lambda:InvokeFunction only during migration");
+        output("DockerControlPlaneFunctionUrl", controlPlaneUrl.getUrl(),
+                "AWS_IAM Function URL for typed Docker lease API requests signed with SigV4");
         output("DockerMicrovmExecutionRoleArn", executionRole.getRoleArn(),
                 "Runtime role used by Docker MicroVMs");
     }

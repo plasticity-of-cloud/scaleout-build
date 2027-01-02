@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
 package cloud.plasticity.scaleoutbuild.controlplane.resource;
 
@@ -8,7 +8,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 
 import cloud.plasticity.scaleoutbuild.controlplane.auth.CallerIdentity;
-import cloud.plasticity.scaleoutbuild.controlplane.auth.CallerIdentityFilter;
+import cloud.plasticity.scaleoutbuild.controlplane.security.CallerIdentityFilter;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import cloud.plasticity.scaleoutbuild.microvm.MicroVmImageManager;

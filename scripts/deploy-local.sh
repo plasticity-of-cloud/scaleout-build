@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+# Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
 #
 # Builds and deploys the scaleout-build control plane, then writes the one value a developer needs.
 #

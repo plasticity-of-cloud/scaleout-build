@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Email **support@codriverlabs.ai** with the subject prefix `[Security]`.
+Email **ecosystem@plasticity.cloud** with the subject prefix `[Security]`.
 
 **Do not open a public issue for a security vulnerability.** This repository is public, and an issue
 describing an unpatched weakness is a disclosure to everyone who reads it.

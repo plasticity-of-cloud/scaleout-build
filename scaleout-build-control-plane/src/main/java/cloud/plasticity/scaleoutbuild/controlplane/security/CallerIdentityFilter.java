@@ -1,7 +1,11 @@
 /*
- * Copyright © 2026 Plasticity.Cloud Limited & CoDriverLabs Limited. All rights reserved.
+ * Copyright © 2026 Plasticity.Cloud Limited. All rights reserved.
  */
-package cloud.plasticity.scaleoutbuild.controlplane.auth;
+package cloud.plasticity.scaleoutbuild.controlplane.security;
+
+import cloud.plasticity.scaleoutbuild.controlplane.auth.CallerIdentity;
+import cloud.plasticity.scaleoutbuild.controlplane.auth.CallerIdentityResolver;
+import cloud.plasticity.scaleoutbuild.controlplane.auth.UnauthenticatedException;
 
 import cloud.plasticity.scaleoutbuild.controlplane.api.ErrorResponse;
 import tools.jackson.databind.ObjectMapper;
